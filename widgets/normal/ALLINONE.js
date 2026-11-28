@@ -6,10 +6,10 @@
 
 var WidgetMetadata = {
     id: "kc_global_networks",
-    title: "全球影视平台ALL IN ONE(From Makkapaka)",
-    description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
+    title: "KC's 全球影视专区",
+    description: "全网聚合筛选（平台 × 地区 × 题材 × 排序）、TMDB 全球热榜趋势、电影公司/厂牌",
     author: "KingCarn",
-    version: "2.0.8",
+    version: "2.1.0",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -72,13 +72,16 @@ var WidgetMetadata = {
                     value: "all",
                     enumOptions: [
                         { title: "🌍 全部地区", value: "all" },
+                        { title: "🇨🇳 华语 (大陆/港台)", value: "chinese" },
                         { title: "🇨🇳 中国大陆", value: "cn" },
                         { title: "🏮 港台地区", value: "hktw" },
-                        { title: "🇯🇵 日本", value: "jp" },
-                        { title: "🇰🇷 韩国", value: "kr" },
+                        { title: "🌎 欧美综合", value: "western" },
                         { title: "🇺🇸 美国", value: "us" },
                         { title: "🇬🇧 英国", value: "gb" },
                         { title: "🇪🇺 欧洲大陆", value: "eu" },
+                        { title: "🇯🇵 日本", value: "jp" },
+                        { title: "🇰🇷 韩国", value: "kr" },
+                        { title: "🇮🇳 印度", value: "in" },
                         { title: "🌏 印泰等亚太", value: "apac" }
                     ]
                 },
@@ -107,6 +110,95 @@ var WidgetMetadata = {
                         { title: "📜 历史 (History)", value: "history" },
                         { title: "👨‍👩‍👧 家庭 (Family)", value: "family" },
                         { title: "🎵 音乐 (Music)", value: "music" }
+                    ]
+                },
+                {
+                    name: "sort_by",
+                    title: "排序方式",
+                    type: "enumeration",
+                    value: "popularity",
+                    enumOptions: [
+                        { title: "🔥 热门趋势", value: "popularity" },
+                        { title: "🌟 近期热门", value: "recent_hot" },
+                        { title: "📅 本周热榜 (TMDB)", value: "trending_week" },
+                        { title: "⚡ 今日热榜 (TMDB)", value: "trending_day" },
+                        { title: "⭐ 评分最高", value: "rating" },
+                        { title: "↑ 时间倒序", value: "time_desc" },
+                        { title: "↓ 时间正序", value: "time_asc" }
+                    ]
+                },
+                { name: "page", title: "页码", type: "page", startPage: 1 }
+            ]
+        },
+        {
+            title: "🌐 全球热榜趋势",
+            functionName: "loadTrendingList",
+            type: "video",
+            cacheDuration: 300,
+            params: [
+                {
+                    name: "mediaType",
+                    title: "影视类型",
+                    type: "enumeration",
+                    value: "all",
+                    enumOptions: [
+                        { title: "🌟 全部 (影+剧)", value: "all" },
+                        { title: "🎬 电影 (Movie)", value: "movie" },
+                        { title: "📺 剧集 (TV)", value: "tv" }
+                    ]
+                },
+                {
+                    name: "timeWindow",
+                    title: "榜单周期",
+                    type: "enumeration",
+                    value: "week",
+                    enumOptions: [
+                        { title: "📅 本周全球热榜", value: "week" },
+                        { title: "⚡ 今日全球热榜", value: "day" }
+                    ]
+                },
+                { name: "page", title: "页码", type: "page", startPage: 1 }
+            ]
+        },
+        {
+            title: "🏛️ 电影公司 / 厂牌",
+            functionName: "loadStudioList",
+            type: "video",
+            cacheDuration: 300,
+            params: [
+                {
+                    name: "mediaType",
+                    title: "影视类型",
+                    type: "enumeration",
+                    value: "movie",
+                    enumOptions: [
+                        { title: "🎬 电影 (Movie)", value: "movie" },
+                        { title: "📺 剧集 (TV)", value: "tv" },
+                        { title: "🌟 全部 (影+剧)", value: "all" }
+                    ]
+                },
+                {
+                    name: "company",
+                    title: "制作公司/厂牌",
+                    type: "enumeration",
+                    value: "universal",
+                    enumOptions: [
+                        { title: "🌍 环球影业 (Universal)", value: "universal" },
+                        { title: "⛰️ 派拉蒙 (Paramount)", value: "paramount" },
+                        { title: "🗽 哥伦比亚 (Columbia)", value: "columbia" },
+                        { title: "🦸 漫威影业 (Marvel)", value: "marvel" },
+                        { title: "🏰 迪士尼 (Disney)", value: "disney" },
+                        { title: "🎞️ 索尼影业 (Sony)", value: "sony" },
+                        { title: "🛡️ 华纳兄弟 (Warner Bros.)", value: "warner" },
+                        { title: "📽️ 二十世纪影业 (20th Century)", value: "fox20" },
+                        { title: "💡 皮克斯 (Pixar)", value: "pixar" },
+                        { title: "🎬 A24", value: "a24" },
+                        { title: "🌙 梦工厂 (DreamWorks)", value: "dreamworks" },
+                        { title: "🟡 照明娱乐 (Illumination)", value: "illumination" },
+                        { title: "🦁 狮门影业 (Lionsgate)", value: "lionsgate" },
+                        { title: "⚡ 传奇影业 (Legendary)", value: "legendary" },
+                        { title: "🍃 吉卜力工作室 (Ghibli)", value: "ghibli" },
+                        { title: "🌸 京都动画 (Kyoto Animation)", value: "kyoto" }
                     ]
                 },
                 {
@@ -161,15 +253,37 @@ const PLATFORM_MAP = {
 };
 
 const REGION_MAP = {
-    all:  "",
-    cn:   "CN",
-    hktw: "HK|TW",
-    jp:   "JP",
-    kr:   "KR",
-    us:   "US",
-    gb:   "GB",
-    eu:   "FR|DE|IT|ES|SE|NL|DK|NO|FI|BE|CH|AT|IE|PL",
-    apac: "IN|TH|SG|MY|PH|VN|ID|AU"
+    all:     "",
+    chinese: "CN|HK|TW",
+    cn:      "CN",
+    hktw:    "HK|TW",
+    western: "US|GB|FR|DE|IT|ES|SE|NL|DK|NO|FI|BE|CH|AT|IE|PL",
+    us:      "US",
+    gb:      "GB",
+    eu:      "FR|DE|IT|ES|SE|NL|DK|NO|FI|BE|CH|AT|IE|PL",
+    jp:      "JP",
+    kr:      "KR",
+    in:      "IN",
+    apac:    "IN|TH|SG|MY|PH|VN|ID|AU"
+};
+
+const STUDIO_MAP = {
+    universal:    { ids: "33", name: "环球影业" },
+    paramount:    { ids: "4", name: "派拉蒙" },
+    columbia:     { ids: "5", name: "哥伦比亚" },
+    marvel:       { ids: "420", name: "漫威影业" },
+    disney:       { ids: "2|6125", name: "迪士尼" },
+    sony:         { ids: "34", name: "索尼影业" },
+    warner:       { ids: "174", name: "华纳兄弟" },
+    fox20:        { ids: "25|127928", name: "二十世纪影业" },
+    pixar:        { ids: "3", name: "皮克斯" },
+    a24:          { ids: "41077", name: "A24" },
+    dreamworks:   { ids: "521", name: "梦工厂" },
+    illumination: { ids: "6704", name: "照明娱乐" },
+    lionsgate:    { ids: "1632", name: "狮门影业" },
+    legendary:    { ids: "923", name: "传奇影业" },
+    ghibli:       { ids: "10342", name: "吉卜力工作室" },
+    kyoto:        { ids: "5438", name: "京都动画" }
 };
 
 const GENRE_ID_MAP = {
@@ -201,7 +315,7 @@ const GENRE_TEXT_MAP = {
     10767: "脱口秀", 10768: "战争政治"
 };
 
-const ASIAN_REGIONS = new Set(["cn", "hktw", "jp", "kr", "apac"]);
+const ASIAN_REGIONS = new Set(["chinese", "cn", "hktw", "jp", "kr", "in", "apac"]);
 const ASIAN_CHANNELS = new Set([
     "tencent", "iqiyi", "youku", "mango", "bilibili",
     "tvb", "viutv", "linetv", "hami", "catchplay",
@@ -284,13 +398,13 @@ function buildItem(item, endpointType, platformKey, platformLabel) {
 
 // ================= 3. 查询构建与近期热门算法 =================
 
-function resolveVoteFloor(sortBy, { provider, region, genre }) {
-    const isGlobal = provider === "all" && region === "all" && genre === "all";
+function resolveVoteFloor(sortBy, { provider, region, genre, company }) {
+    const isGlobal = provider === "all" && region === "all" && genre === "all" && !company;
     const isLowVote = genre === "variety"
         || genre === "documentary"
         || ASIAN_CHANNELS.has(provider)
         || ASIAN_REGIONS.has(region);
-    const isNarrow = isLowVote || (provider !== "all" && region !== "all");
+    const isNarrow = isLowVote || Boolean(company) || (provider !== "all" && region !== "all");
 
     if (sortBy === "rating") {
         if (isGlobal) return 50;
@@ -329,7 +443,7 @@ function canSupportEndpoint(endpointType, { provider, genre }) {
 
 function buildDiscoverParams(
     endpointType,
-    { provider, region, genre, sort_by, page },
+    { provider, region, genre, company, sort_by, page },
     { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS, useExcludeGenres = true, tvRecentDateMode = "air_date" } = {}
 ) {
     const isMovie = endpointType === "movie";
@@ -358,6 +472,11 @@ function buildDiscoverParams(
         }
     }
 
+    // 1.5 制作公司/厂牌筛选（电影公司子模块使用）
+    if (company && STUDIO_MAP[company]) {
+        qp.with_companies = STUDIO_MAP[company].ids;
+    }
+
     // 2. 地区筛选
     const countryCode = REGION_MAP[region];
     if (countryCode) {
@@ -377,7 +496,7 @@ function buildDiscoverParams(
     // 4. 排序与时间窗口
     const voteFloor = voteFloorOverride !== undefined
         ? voteFloorOverride
-        : resolveVoteFloor(sort_by, { provider, region, genre });
+        : resolveVoteFloor(sort_by, { provider, region, genre, company });
 
     if (voteFloor > 0) {
         qp["vote_count.gte"] = voteFloor;
@@ -510,8 +629,8 @@ async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides
 
 const RESOLVED_MODE_CACHE = {};
 
-function getModeCacheKey(endpointType, { provider, region, genre, sort_by }) {
-    return `${endpointType}|${provider}|${region}|${genre}|${sort_by}`;
+function getModeCacheKey(endpointType, { provider, region, genre, company, sort_by }) {
+    return `${endpointType}|${provider}|${region}|${genre}|${company || ""}|${sort_by}`;
 }
 
 function dedupeById(items) {
@@ -616,34 +735,69 @@ async function fetchEndpoint(endpointType, options) {
         }
     }
 
+    const tagKey = options.company || options.provider;
+    const tagLabel = options.company
+        ? (STUDIO_MAP[options.company]?.name || options.company)
+        : platformLabel;
+
     const items = results
-        .map(item => buildItem(item, endpointType, options.provider, platformLabel))
+        .map(item => buildItem(item, endpointType, tagKey, tagLabel))
         .filter(Boolean);
     return { items, trace: trace.join(",") };
 }
 
 function buildUnsupportedMessage(options, debugTrace) {
-    const platformName = PLATFORM_MAP[options.provider]?.name || options.provider;
+    const scopeName = options.company
+        ? (STUDIO_MAP[options.company]?.name || options.company)
+        : (PLATFORM_MAP[options.provider]?.name || options.provider);
     if (options.mediaType === "movie" && options.genre === "variety") {
         return "「综艺/真人秀」仅适用于剧集，请将影视类型切换为「剧集」或「全部」。";
     }
     if (options.mediaType === "movie" && options.provider !== "all" && !PLATFORM_MAP[options.provider]?.provider) {
-        return `[${platformName}] 在 TMDB 仅提供剧集/电视网片单，请将影视类型切换为「剧集」或「全部」。`;
+        return `[${scopeName}] 在 TMDB 仅提供剧集/电视网片单，请将影视类型切换为「剧集」或「全部」。`;
     }
-    const base = `在当前筛选条件下（${platformName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
+    const base = `在当前筛选条件下（${scopeName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
     return debugTrace ? `${base} [${options.mediaType}/${options.region}/${options.genre}/${options.sort_by} ${debugTrace}]` : base;
 }
 
-async function loadPlatformList(params = {}) {
-    const options = {
-        mediaType: params.mediaType || "all",
-        provider: params.provider || "all",
-        region: params.region || "all",
-        genre: params.genre || "all",
-        sort_by: params.sort_by || "popularity",
-        page: Math.max(1, parseInt(params.page, 10) || 1)
-    };
+/** 获取 TMDB 原生全球趋势榜（日榜/周榜），过滤人物词条 */
+async function fetchTrendingItems(mediaType, timeWindow, page) {
+    const safeType = mediaType === "movie" || mediaType === "tv" ? mediaType : "all";
+    const safeWindow = timeWindow === "day" ? "day" : "week";
+    const res = await Widget.tmdb.get(`/trending/${safeType}/${safeWindow}`, {
+        params: { language: "zh-CN", page }
+    });
+    const raw = res?.results || [];
+    return raw
+        .filter(item => item && item.media_type !== "person")
+        .map(item => {
+            const endpointType = safeType === "all"
+                ? (item.media_type === "tv" ? "tv" : "movie")
+                : safeType;
+            return buildItem(item, endpointType, "all", "全部");
+        })
+        .filter(Boolean);
+}
 
+/** 统一运行 Trending 趋势榜拉取与异常兜底，供模块 1 排序分支与模块 2 共用 */
+async function runTrendingPipeline(mediaType, timeWindow, page, errorLabel) {
+    try {
+        const items = await fetchTrendingItems(mediaType, timeWindow, page);
+        if (items.length === 0) {
+            return page === 1
+                ? [{ id: "empty", type: "text", title: "暂无全球热榜数据", description: "TMDB 趋势榜暂未返回条目，请稍后刷新。" }]
+                : [];
+        }
+        return stripInternalFields(items);
+    } catch (error) {
+        console.error(`${errorLabel}:`, error);
+        const errMsg = error && error.message ? error.message : String(error || "未知错误");
+        return [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }];
+    }
+}
+
+/** 统一运行 Discover 筛选管线，供「全网聚合筛选」与「电影公司/厂牌」共用 */
+async function runDiscoverPipeline(options, errorLabel) {
     const endpoints = options.mediaType === "all"
         ? ["movie", "tv"].filter(type => canSupportEndpoint(type, options))
         : (canSupportEndpoint(options.mediaType, options) ? [options.mediaType] : []);
@@ -671,8 +825,61 @@ async function loadPlatformList(params = {}) {
 
         return stripInternalFields(items);
     } catch (error) {
-        console.error("加载全网聚合筛选失败:", error);
+        console.error(`${errorLabel}:`, error);
         const errMsg = error && error.message ? error.message : String(error || "未知错误");
         return [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }];
     }
+}
+
+async function loadPlatformList(params = {}) {
+    const options = {
+        mediaType: params.mediaType || "all",
+        provider: params.provider || "all",
+        region: params.region || "all",
+        genre: params.genre || "all",
+        company: "",
+        sort_by: params.sort_by || "popularity",
+        page: Math.max(1, parseInt(params.page, 10) || 1)
+    };
+
+    const isTrendingSort = options.sort_by === "trending_week" || options.sort_by === "trending_day";
+    if (isTrendingSort) {
+        // TMDB /trending 接口不支持按地区/平台/题材服务端筛选；仅当未叠加额外过滤时直接走 /trending，否则自动降级为近期热门
+        if (options.provider === "all" && options.region === "all" && options.genre === "all") {
+            return runTrendingPipeline(
+                options.mediaType,
+                options.sort_by === "trending_day" ? "day" : "week",
+                options.page,
+                "加载 TMDB 热榜失败"
+            );
+        }
+        options.sort_by = "recent_hot";
+    }
+
+    return runDiscoverPipeline(options, "加载全网聚合筛选失败");
+}
+
+/** 模块 2：全球热榜趋势 */
+async function loadTrendingList(params = {}) {
+    return runTrendingPipeline(
+        params.mediaType || "all",
+        params.timeWindow || "week",
+        Math.max(1, parseInt(params.page, 10) || 1),
+        "加载全球热榜趋势失败"
+    );
+}
+
+/** 模块 3：电影公司 / 厂牌 */
+async function loadStudioList(params = {}) {
+    const company = STUDIO_MAP[params.company] ? params.company : "universal";
+    const options = {
+        mediaType: params.mediaType || "movie",
+        provider: "all",
+        region: "all",
+        genre: "all",
+        company: company,
+        sort_by: params.sort_by || "popularity",
+        page: Math.max(1, parseInt(params.page, 10) || 1)
+    };
+    return runDiscoverPipeline(options, "加载电影公司/厂牌失败");
 }
