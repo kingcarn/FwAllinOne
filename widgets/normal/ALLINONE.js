@@ -1,33 +1,44 @@
 /**
- * 全球电视台与流媒体宇宙 (终极版)
- * 核心逻辑: 动态解除国家锁定，精准匹配全球三十多个流媒体与电视网 ID
- * 涵盖: 国内爱优腾芒、四大卫视、港台本土平台、韩国三大台、以及网飞/HBO等国际巨头
+ * 全球影视平台 ALL IN ONE (重构版)
+ * 核心逻辑: 单一入口自由组合【类型 × 来源/平台 × 地区 × 题材 × 5维排序】
+ * 底层基于 TMDB Discover 接口，支持影+剧并发混排与改进后的「近期热门」衰减加权算法
  */
 
 var WidgetMetadata = {
     id: "kc_global_networks",
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
-    description: "全网最全的频道聚合：覆盖爱优腾、网飞、HBO、韩国tvN及各大卫视",
+    description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "1.2.5", 
+    version: "2.0.1",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
         {
-            title: "全网热播发现",
+            title: "全网聚合筛选",
             functionName: "loadPlatformList",
-            type: "video", // 🔑 魔法 1：外层模块为 video
+            type: "video",
             cacheDuration: 3600,
             params: [
                 {
-                    name: "provider", // 👈 魔法字段：把这70多个平台的选择提到右上角！
-                    title: "选择频道/平台",
+                    name: "mediaType",
+                    title: "影视类型",
                     type: "enumeration",
-                    value: "netflix",
+                    value: "all",
                     enumOptions: [
-                        { title: "🌟 全球综合热播", value: "all" },
+                        { title: "🌟 全部 (影+剧)", value: "all" },
+                        { title: "🎬 电影 (Movie)", value: "movie" },
+                        { title: "📺 剧集 (TV)", value: "tv" }
+                    ]
+                },
+                {
+                    name: "provider",
+                    title: "来源/平台",
+                    type: "enumeration",
+                    value: "all",
+                    enumOptions: [
+                        { title: "🌐 全部来源", value: "all" },
                         { title: "🔴 Netflix (网飞)", value: "netflix" },
-                        { title: "🟣 HBO", value: "hbo" },
+                        { title: "🟣 HBO / Max", value: "hbo" },
                         { title: "🔵 Disney+ (迪士尼)", value: "disney" },
                         { title: "🍏 Apple TV+", value: "apple" },
                         { title: "📦 Amazon Prime", value: "amazon" },
@@ -37,32 +48,76 @@ var WidgetMetadata = {
                         { title: "🥝 爱奇艺", value: "iqiyi" },
                         { title: "👖 优酷", value: "youku" },
                         { title: "🥭 芒果TV", value: "mango" },
-                        { title: "📺 BiliBili", value: "bilibili" },
-                        { title: "📡 湖南卫视", value: "hunan" },
-                        { title: "📡 浙江卫视", value: "zhejiang" },
-                        { title: "📡 东方卫视", value: "dragon" },
-                        { title: "📡 CCTV-8", value: "cctv8" },
-                        { title: "🇭🇰 ViuTV", value: "viutv" },
+                        { title: "📺 Bilibili", value: "bilibili" },
                         { title: "🇭🇰 TVB (无线电视)", value: "tvb" },
+                        { title: "🇭🇰 ViuTV", value: "viutv" },
                         { title: "🇹🇼 LINE TV", value: "linetv" },
                         { title: "🇹🇼 Hami Video", value: "hami" },
                         { title: "🇹🇼 CATCHPLAY", value: "catchplay" },
                         { title: "🇰🇷 tvN", value: "tvn" },
                         { title: "🇰🇷 SBS", value: "sbs" },
                         { title: "🇰🇷 KBS2", value: "kbs2" },
+                        { title: "📡 湖南卫视", value: "hunan" },
+                        { title: "📡 浙江卫视", value: "zhejiang" },
+                        { title: "📡 东方卫视", value: "dragon" },
+                        { title: "📡 CCTV-8", value: "cctv8" },
                         { title: "🇺🇸 ABC", value: "abc" },
                         { title: "🌍 国家地理频道", value: "natgeo" }
+                    ]
+                },
+                {
+                    name: "region",
+                    title: "国家/地区",
+                    type: "enumeration",
+                    value: "all",
+                    enumOptions: [
+                        { title: "🌍 全部地区", value: "all" },
+                        { title: "🇨🇳 中国大陆", value: "cn" },
+                        { title: "🏮 港台地区", value: "hktw" },
+                        { title: "🇯🇵 日本", value: "jp" },
+                        { title: "🇰🇷 韩国", value: "kr" },
+                        { title: "🇺🇸 美国", value: "us" },
+                        { title: "🇬🇧 英国", value: "gb" },
+                        { title: "🇪🇺 欧洲大陆", value: "eu" },
+                        { title: "🌏 印泰等亚太", value: "apac" }
+                    ]
+                },
+                {
+                    name: "genre",
+                    title: "题材流派",
+                    type: "enumeration",
+                    value: "all",
+                    enumOptions: [
+                        { title: "🌈 全部题材", value: "all" },
+                        { title: "🎭 剧情 (Drama)", value: "drama" },
+                        { title: "😂 喜剧 (Comedy)", value: "comedy" },
+                        { title: "💥 动作 (Action)", value: "action" },
+                        { title: "🧭 冒险 (Adventure)", value: "adventure" },
+                        { title: "🛸 科幻 (Sci-Fi)", value: "scifi" },
+                        { title: "🐉 奇幻 (Fantasy)", value: "fantasy" },
+                        { title: "🔍 悬疑 (Mystery)", value: "mystery" },
+                        { title: "😱 惊悚 (Thriller)", value: "thriller" },
+                        { title: "👻 恐怖 (Horror)", value: "horror" },
+                        { title: "🔪 犯罪 (Crime)", value: "crime" },
+                        { title: "❤️ 爱情 (Romance)", value: "romance" },
+                        { title: "🎨 动画 (Animation)", value: "animation" },
+                        { title: "🎥 纪录片 (Documentary)", value: "documentary" },
+                        { title: "🎤 综艺/真人秀", value: "variety" },
+                        { title: "⚔️ 战争 (War)", value: "war" },
+                        { title: "📜 历史 (History)", value: "history" },
+                        { title: "👨‍👩‍👧 家庭 (Family)", value: "family" },
+                        { title: "🎵 音乐 (Music)", value: "music" }
                     ]
                 },
                 {
                     name: "sort_by",
                     title: "排序方式",
                     type: "enumeration",
-                    value: "hot",
+                    value: "popularity",
                     enumOptions: [
-                        { title: "🔥 平台热度榜", value: "hot" },
-                        { title: "🆕 最新上线榜", value: "new" },
-                        { title: "🏆 TMDB 高分榜", value: "top" },
+                        { title: "🔥 热门趋势", value: "popularity" },
+                        { title: "🌟 近期热门", value: "recent_hot" },
+                        { title: "⭐ 评分最高", value: "rating" },
                         { title: "↑ 时间倒序", value: "time_desc" },
                         { title: "↓ 时间正序", value: "time_asc" }
                     ]
@@ -73,191 +128,380 @@ var WidgetMetadata = {
     ]
 };
 
-// ================= 1. 核心映射配置 (全球ID库) =================
+// ================= 1. 核心映射配置 =================
 
 const PLATFORM_MAP = {
-    netflix: { network: "213", provider: "8", region: "US", name: "Netflix" },
-    hbo:     { network: "49|3186", provider: "118", region: "US", name: "HBO" },
-    disney:  { network: "2739", provider: "337", region: "US", name: "Disney+" },
-    apple:   { network: "2552", provider: "350", region: "US", name: "Apple TV+" },
-    amazon:  { network: "1024", provider: "119", region: "US", name: "Amazon" },
-    hulu:    { network: "453",  provider: "15",  region: "US", name: "Hulu" },
-    paramount:{ network: "4330",provider: "531", region: "US", name: "Paramount+" },
-    tencent: { network: "2007|3353", provider: "138", region: "CN", name: "腾讯" },
-    iqiyi:   { network: "1330", provider: "238", region: "CN", name: "爱奇艺" },
-    youku:   { network: "1419", provider: "331", region: "CN", name: "优酷" },
-    mango:   { network: "1631", provider: "1944", region: "CN", name: "芒果" },
-    bilibili:{ network: "1605", provider: "2280", region: "CN", name: "B站" },
-    hunan:   { network: "952", provider: null, region: "CN", name: "湖南卫视" },
-    zhejiang:{ network: "989", provider: null, region: "CN", name: "浙江卫视" },
-    dragon:  { network: "1056", provider: null, region: "CN", name: "东方卫视" },
-    cctv8:   { network: "521", provider: null, region: "CN", name: "CCTV-8" },
-    viutv:   { network: "2146", provider: null, region: "HK", name: "ViuTV" },
-    linetv:  { network: "1671", provider: null, region: "TW", name: "LINE TV" },
-    hami:    { network: "4571", provider: null, region: "TW", name: "Hami" },
-    catchplay:{ network: "5002", provider: null, region: "TW", name: "CATCHPLAY" },
-    tvn:     { network: "866", provider: null, region: "KR", name: "tvN" },
-    sbs:     { network: "156", provider: null, region: "KR", name: "SBS" },
-    kbs2:    { network: "342", provider: null, region: "KR", name: "KBS2" },
-    abc:     { network: "2", provider: null, region: "US", name: "ABC" },
-    natgeo:  { network: "43", provider: null, region: "US", name: "国家地理" },
-    tvb:     { network: "193", provider: "553", region: "HK", name: "TVB" },
-    all:     { network: null, provider: null, region: null, name: "综合" }
+    all:       { network: null, provider: null, region: null, name: "全部" },
+    netflix:   { network: "213", provider: "8", region: "US", name: "Netflix" },
+    hbo:       { network: "49|3186", provider: "1899|384|118", region: "US", name: "HBO" },
+    disney:    { network: "2739", provider: "337", region: "US", name: "Disney+" },
+    apple:     { network: "2552", provider: "350", region: "US", name: "Apple TV+" },
+    amazon:    { network: "1024", provider: "119", region: "US", name: "Amazon" },
+    hulu:      { network: "453", provider: "15", region: "US", name: "Hulu" },
+    paramount: { network: "4330", provider: "531", region: "US", name: "Paramount+" },
+    tencent:   { network: "2007|3353", provider: "138", region: "CN", name: "腾讯" },
+    iqiyi:     { network: "1330", provider: "238", region: "CN", name: "爱奇艺" },
+    youku:     { network: "1419", provider: "331", region: "CN", name: "优酷" },
+    mango:     { network: "1631", provider: "1944", region: "CN", name: "芒果" },
+    bilibili:  { network: "1605", provider: "2280", region: "CN", name: "B站" },
+    tvb:       { network: "193", provider: "553", region: "HK", name: "TVB" },
+    viutv:     { network: "2146", provider: null, region: "HK", name: "ViuTV" },
+    linetv:    { network: "1671", provider: null, region: "TW", name: "LINE TV" },
+    hami:      { network: "4571", provider: null, region: "TW", name: "Hami" },
+    catchplay: { network: "5002", provider: null, region: "TW", name: "CATCHPLAY" },
+    tvn:       { network: "866", provider: null, region: "KR", name: "tvN" },
+    sbs:       { network: "156", provider: null, region: "KR", name: "SBS" },
+    kbs2:      { network: "342", provider: null, region: "KR", name: "KBS2" },
+    hunan:     { network: "952", provider: null, region: "CN", name: "湖南卫视" },
+    zhejiang:  { network: "989", provider: null, region: "CN", name: "浙江卫视" },
+    dragon:    { network: "1056", provider: null, region: "CN", name: "东方卫视" },
+    cctv8:     { network: "521", provider: null, region: "CN", name: "CCTV-8" },
+    abc:       { network: "2", provider: null, region: "US", name: "ABC" },
+    natgeo:    { network: "43", provider: null, region: "US", name: "国家地理" }
 };
 
-const GENRE_MAP = {
+const REGION_MAP = {
+    all:  "",
+    cn:   "CN",
+    hktw: "HK|TW",
+    jp:   "JP",
+    kr:   "KR",
+    us:   "US",
+    gb:   "GB",
+    eu:   "FR|DE|IT|ES|SE|NL|DK|NO|FI|BE|CH|AT|IE|PL",
+    apac: "IN|TH|SG|MY|PH|VN|ID|AU"
+};
+
+const GENRE_ID_MAP = {
+    drama:       { movie: "18", tv: "18" },
+    comedy:      { movie: "35", tv: "35" },
+    action:      { movie: "28", tv: "10759" },
+    adventure:   { movie: "12", tv: "10759" },
+    scifi:       { movie: "878", tv: "10765" },
+    fantasy:     { movie: "14", tv: "10765" },
+    mystery:     { movie: "9648", tv: "9648" },
+    thriller:    { movie: "53", tv: "80|9648" },
+    horror:      { movie: "27", tv: "9648" },
+    crime:       { movie: "80", tv: "80" },
+    romance:     { movie: "10749", tv: "10749" },
+    animation:   { movie: "16", tv: "16" },
+    documentary: { movie: "99", tv: "99" },
+    variety:     { movie: null, tv: "10764|10767" },
+    war:         { movie: "10752", tv: "10768" },
+    history:     { movie: "36", tv: "36|10768" },
+    family:      { movie: "10751", tv: "10751" },
+    music:       { movie: "10402", tv: "10402" }
+};
+
+const GENRE_TEXT_MAP = {
     28: "动作", 12: "冒险", 16: "动画", 35: "喜剧", 80: "犯罪", 99: "纪录片",
     18: "剧情", 10751: "家庭", 14: "奇幻", 36: "历史", 27: "恐怖", 10402: "音乐",
     9648: "悬疑", 10749: "爱情", 878: "科幻", 10770: "电视电影", 53: "惊悚",
-    10752: "战争", 37: "西部", 10759: "动作冒险", 10764: "真人秀", 10767: "脱口秀"
+    10752: "战争", 37: "西部", 10759: "动作冒险", 10764: "真人秀", 10765: "科幻奇幻",
+    10767: "脱口秀", 10768: "战争政治"
 };
+
+const ASIAN_REGIONS = new Set(["cn", "hktw", "jp", "kr", "apac"]);
+const ASIAN_CHANNELS = new Set([
+    "tencent", "iqiyi", "youku", "mango", "bilibili",
+    "tvb", "viutv", "linetv", "hami", "catchplay",
+    "tvn", "sbs", "kbs2", "hunan", "zhejiang", "dragon", "cctv8"
+]);
+
+const RECENT_HOT_WINDOW_DAYS = 180;
+const RECENT_HOT_HALF_LIFE_DAYS = 90;
+const BAYESIAN_PRIOR_MEAN = 6.5;
+const BAYESIAN_PRIOR_WEIGHT = 20;
+
+// ================= 2. 辅助工具与卡片构建 =================
+
+function formatDate(dateObj) {
+    return dateObj.toISOString().split("T")[0];
+}
+
+function getDateWindow(daysAgo) {
+    const now = new Date();
+    const past = new Date(now.getTime() - daysAgo * 86400000);
+    return { today: formatDate(now), floor: formatDate(past) };
+}
 
 function getGenreText(ids) {
     if (!ids || !Array.isArray(ids)) return "影视";
-    const genres = ids.map(id => GENRE_MAP[id]).filter(Boolean);
+    const genres = ids.map(id => GENRE_TEXT_MAP[id]).filter(Boolean);
     return genres.length > 0 ? genres.slice(0, 2).join(" / ") : "影视";
 }
 
-function buildItem(item, isMovie, platformName) {
+function buildItem(item, endpointType, platformKey, platformLabel) {
     if (!item) return null;
-    
-    const mediaType = isMovie ? "movie" : "tv";
+
+    const isMovie = endpointType === "movie";
     const title = item.title || item.name;
+    if (!title) return null;
+
     const releaseDate = item.release_date || item.first_air_date || "";
-    const score = item.vote_average ? item.vote_average.toFixed(1) : "0.0";
+    const year = releaseDate ? releaseDate.slice(0, 4) : "";
+    const voteAverage = Number(item.vote_average) || 0;
+    const voteCount = Number(item.vote_count) || 0;
+    const popularity = Number(item.popularity) || 0;
+    const scoreText = voteAverage > 0 ? voteAverage.toFixed(1) : "0.0";
     const genreText = getGenreText(item.genre_ids);
-    
+
     let typeTag = isMovie ? "🎬" : "📺";
     if (item.genre_ids?.includes(16)) typeTag = "🐰";
     if (item.genre_ids?.includes(10764) || item.genre_ids?.includes(10767)) typeTag = "🎤";
 
+    const tagLabel = platformKey === "all" ? (year || "综合") : platformLabel;
+
     return {
         id: String(item.id),
-        tmdbId: parseInt(item.id),
-        type: "tmdb", // 🔑 魔法 2：内层项目为 tmdb 类型，完全适配框架逻辑
-        mediaType: mediaType,
+        tmdbId: parseInt(item.id, 10),
+        type: "tmdb",
+        mediaType: endpointType,
         title: title,
-        
-        genreTitle: genreText, 
-        
-        // 🔑 魔法 3：竖版下这行显示在副标题位置
-        description: `${typeTag} ${platformName} | ⭐ ${score}`, 
-        
-        // 传给内核的日期，横版排版会自动提年份
-        releaseDate: releaseDate, 
-        
-        // 🔑 魔法 4：彻底抛弃 coverUrl，严格使用 posterPath 和 backdropPath
+        genreTitle: genreText,
+        description: `${typeTag} ${tagLabel} | ⭐ ${scoreText}`,
+        releaseDate: releaseDate,
         posterPath: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
         backdropPath: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : "",
-        
-        rating: score
+        rating: scoreText,
+        _rating: voteAverage,
+        _voteCount: voteCount,
+        _popularity: popularity,
+        _dateMs: releaseDate ? Date.parse(releaseDate) || 0 : 0
     };
 }
 
-// ================= 2. 核心请求逻辑 =================
+// ================= 3. 查询构建与近期热门算法 =================
 
-/**
- * 构建 TMDB discover 查询参数（通用）
- */
-function buildQueryParamsForCategory(category, page, endpointType) {
-    const today = new Date().toISOString().split('T')[0];
-    const isMovie = (endpointType === "movie");
+function resolveVoteFloor(sortBy, { provider, region, genre }) {
+    const isGlobal = provider === "all" && region === "all" && genre === "all";
+    const isAsianOrNarrow = ASIAN_CHANNELS.has(provider)
+        || (provider !== "all" && region !== "all")
+        || (ASIAN_REGIONS.has(region) && genre !== "all");
+
+    if (sortBy === "rating") {
+        if (isGlobal) return 50;
+        return isAsianOrNarrow ? 5 : 15;
+    }
+    if (sortBy === "recent_hot") {
+        if (isGlobal) return 10;
+        return isAsianOrNarrow ? 1 : 3;
+    }
+    if (sortBy === "popularity") {
+        if (isGlobal) return 5;
+        return isAsianOrNarrow ? 1 : 2;
+    }
+    // time_desc / time_asc 仅过滤完全无票的无效占位条目
+    return 1;
+}
+
+function canSupportEndpoint(endpointType, { provider, genre }) {
+    const platformConfig = PLATFORM_MAP[provider];
+    if (provider !== "all" && platformConfig) {
+        if (endpointType === "movie" && !platformConfig.provider) return false;
+        if (endpointType === "tv" && !platformConfig.network) return false;
+    }
+    if (genre !== "all") {
+        const genreCfg = GENRE_ID_MAP[genre];
+        if (genreCfg && !genreCfg[endpointType]) return false;
+    }
+    return true;
+}
+
+function buildDiscoverParams(endpointType, { provider, region, genre, sort_by, page }, voteFloorOverride) {
+    const isMovie = endpointType === "movie";
+    const { today, floor } = getDateWindow(RECENT_HOT_WINDOW_DAYS);
+    const dateKey = isMovie ? "primary_release_date" : "first_air_date";
 
     const qp = {
         language: "zh-CN",
-        page: page
+        page: page,
+        include_adult: false,
+        include_video: false
     };
+    if (!isMovie) {
+        qp.include_null_first_air_dates = false;
+    }
 
-    if (category === "hot") {
-        qp.sort_by = "popularity.desc";
-        qp["vote_count.gte"] = 2;
-    } else if (category === "new") {
-        qp.sort_by = isMovie ? "primary_release_date.desc" : "first_air_date.desc";
-        if (isMovie) {
-            qp["primary_release_date.lte"] = today;
-        } else {
-            qp["first_air_date.lte"] = today;
+    // 1. 来源/平台筛选
+    const platformConfig = PLATFORM_MAP[provider];
+    if (provider !== "all" && platformConfig) {
+        if (isMovie && platformConfig.provider) {
+            qp.with_watch_providers = platformConfig.provider;
+            qp.watch_region = platformConfig.region || "US";
+        } else if (!isMovie && platformConfig.network) {
+            qp.with_networks = platformConfig.network;
         }
-    } else if (category === "top") {
+    }
+
+    // 2. 地区筛选
+    const countryCode = REGION_MAP[region];
+    if (countryCode) {
+        qp.with_origin_country = countryCode;
+    }
+
+    // 3. 题材筛选
+    if (genre !== "all" && GENRE_ID_MAP[genre]) {
+        const genreId = GENRE_ID_MAP[genre][endpointType];
+        if (genreId) qp.with_genres = genreId;
+    }
+
+    // 4. 排序与时间窗口
+    const voteFloor = voteFloorOverride !== undefined
+        ? voteFloorOverride
+        : resolveVoteFloor(sort_by, { provider, region, genre });
+
+    if (voteFloor > 0) {
+        qp["vote_count.gte"] = voteFloor;
+    }
+
+    if (sort_by === "popularity") {
+        qp.sort_by = "popularity.desc";
+    } else if (sort_by === "recent_hot") {
+        qp.sort_by = "popularity.desc";
+        qp[`${dateKey}.gte`] = floor;
+        qp[`${dateKey}.lte`] = today;
+    } else if (sort_by === "rating") {
         qp.sort_by = "vote_average.desc";
-        qp["vote_count.gte"] = 30;
-    } else if (category === "time_desc") {
-        qp.sort_by = isMovie ? "primary_release_date.desc" : "first_air_date.desc";
-    } else if (category === "time_asc") {
-        qp.sort_by = isMovie ? "primary_release_date.asc" : "first_air_date.asc";
+        qp[`${dateKey}.lte`] = today;
+    } else if (sort_by === "time_desc") {
+        qp.sort_by = `${dateKey}.desc`;
+        qp[`${dateKey}.lte`] = today;
+    } else if (sort_by === "time_asc") {
+        qp.sort_by = `${dateKey}.asc`;
+        qp[`${dateKey}.gte`] = isMovie ? "1920-01-01" : "1950-01-01";
+        qp[`${dateKey}.lte`] = today;
+    } else {
+        qp.sort_by = "popularity.desc";
     }
 
     return qp;
 }
 
 /**
- * 从 TMDB 获取某个端点的数据
+ * 近期热门（方案B）：180天已上映窗口 + 对数热度压缩 + 贝叶斯置信评分 + 连续时间衰减
  */
-async function fetchFromEndpoint(endpointType, category, page, platformKey) {
-    const platformConfig = PLATFORM_MAP[platformKey];
-    const endpoint = endpointType === "movie" ? "/discover/movie" : "/discover/tv";
-    const qp = buildQueryParamsForCategory(category, page, endpointType);
+function scoreAndSortRecentHot(items) {
+    if (!items || items.length === 0) return items;
 
-    if (platformKey !== "all" && platformConfig) {
-        if (endpointType === "movie" && platformConfig.provider) {
-            qp.with_watch_providers = platformConfig.provider;
-            qp.watch_region = platformConfig.region || "US";
-        } else if (endpointType === "tv" && platformConfig.network) {
-            qp.with_networks = platformConfig.network;
-        }
-    }
+    const nowMs = Date.now();
+    const maxPop = Math.max(...items.map(i => i._popularity), 0);
+    const logPopCap = Math.max(Math.log1p(maxPop), Math.log1p(100));
 
-    const res = await Widget.tmdb.get(endpoint, { params: qp });
-    return (res.results || []).map(i => buildItem(i, endpointType === "movie", platformConfig?.name || "综合")).filter(Boolean);
+    items.forEach(item => {
+        // 1. 对数热度压缩，避免单部超级大片把其余条目压成0
+        const popScore = Math.log1p(Math.max(0, item._popularity)) / logPopCap;
+
+        // 2. 贝叶斯置信评分，防止 1~3 票虚高分抢榜
+        const bayes = (item._voteCount > 0 && item._rating > 0)
+            ? (item._voteCount * item._rating + BAYESIAN_PRIOR_WEIGHT * BAYESIAN_PRIOR_MEAN)
+              / (item._voteCount + BAYESIAN_PRIOR_WEIGHT)
+            : 5.5;
+        const ratingScore = Math.max(0, Math.min(1, (bayes - 4.0) / 5.0));
+
+        // 3. 连续天数衰减（替代整年阶跃）
+        const daysAgo = item._dateMs > 0
+            ? Math.max(0, (nowMs - item._dateMs) / 86400000)
+            : RECENT_HOT_WINDOW_DAYS;
+        const freshnessScore = Math.exp(-daysAgo / RECENT_HOT_HALF_LIFE_DAYS);
+
+        item._recentScore = 0.50 * popScore + 0.25 * ratingScore + 0.25 * freshnessScore;
+    });
+
+    items.sort((a, b) => b._recentScore - a._recentScore);
+    return items;
 }
 
-/**
- * loadPlatformList — 模块入口
- * 移除 mediaType 选择，默认请求所有类型（电影+剧集）。
- * 排序参数直接通过 sort_by 传给 TMDB API，不在本地二次排序。
- */
-async function loadPlatformList(params) {
-    const platform = params.provider || "netflix";
-    const category = params.sort_by || "hot";
-    const page = parseInt(params.page) || 1;
-    const platformConfig = PLATFORM_MAP[platform];
+function mergeAndSortItems(items, sortBy) {
+    if (sortBy === "recent_hot") {
+        return scoreAndSortRecentHot(items);
+    }
+    if (sortBy === "popularity") {
+        items.sort((a, b) => b._popularity - a._popularity);
+    } else if (sortBy === "rating") {
+        items.sort((a, b) => b._rating - a._rating || b._voteCount - a._voteCount);
+    } else if (sortBy === "time_desc") {
+        items.sort((a, b) => b._dateMs - a._dateMs);
+    } else if (sortBy === "time_asc") {
+        items.sort((a, b) => (a._dateMs || Number.MAX_SAFE_INTEGER) - (b._dateMs || Number.MAX_SAFE_INTEGER));
+    }
+    return items;
+}
+
+function stripInternalFields(items) {
+    return items.map(({ _rating, _voteCount, _popularity, _dateMs, _recentScore, ...publicItem }) => publicItem);
+}
+
+// ================= 4. 请求与入口 =================
+
+async function fetchEndpoint(endpointType, options) {
+    const platformLabel = PLATFORM_MAP[options.provider]?.name || "全部";
+    const endpoint = `/discover/${endpointType}`;
+
+    let qp = buildDiscoverParams(endpointType, options);
+    let res = await Widget.tmdb.get(endpoint, { params: qp });
+    let results = res?.results || [];
+
+    // 窄条件首屏为空时放宽投票门槛兜底一次
+    if (results.length === 0 && options.page === 1 && (qp["vote_count.gte"] || 0) > 0) {
+        qp = buildDiscoverParams(endpointType, options, 0);
+        res = await Widget.tmdb.get(endpoint, { params: qp });
+        results = res?.results || [];
+    }
+
+    return results
+        .map(item => buildItem(item, endpointType, options.provider, platformLabel))
+        .filter(Boolean);
+}
+
+function buildUnsupportedMessage(options) {
+    const platformName = PLATFORM_MAP[options.provider]?.name || options.provider;
+    if (options.mediaType === "movie" && options.genre === "variety") {
+        return "「综艺/真人秀」仅适用于剧集，请将影视类型切换为「剧集」或「全部」。";
+    }
+    if (options.mediaType === "movie" && options.provider !== "all" && !PLATFORM_MAP[options.provider]?.provider) {
+        return `[${platformName}] 在 TMDB 仅提供剧集/电视网片单，请将影视类型切换为「剧集」或「全部」。`;
+    }
+    return `在当前筛选条件下（${platformName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
+}
+
+async function loadPlatformList(params = {}) {
+    const options = {
+        mediaType: params.mediaType || "all",
+        provider: params.provider || "all",
+        region: params.region || "all",
+        genre: params.genre || "all",
+        sort_by: params.sort_by || "popularity",
+        page: Math.max(1, parseInt(params.page, 10) || 1)
+    };
+
+    const endpoints = options.mediaType === "all"
+        ? ["movie", "tv"].filter(type => canSupportEndpoint(type, options))
+        : (canSupportEndpoint(options.mediaType, options) ? [options.mediaType] : []);
+
+    if (endpoints.length === 0) {
+        return options.page === 1
+            ? [{ id: "unsupported", type: "text", title: "当前组合暂无数据", description: buildUnsupportedMessage(options) }]
+            : [];
+    }
 
     try {
-        let items = [];
-
-        if (platform === "all") {
-            // 全球综合：同时查电影和剧集
-            const [movies, tvs] = await Promise.all([
-                fetchFromEndpoint("movie", category, page, "all"),
-                fetchFromEndpoint("tv", category, page, "all")
-            ]);
-            items = [...movies, ...tvs];
-        } else {
-            const canFetchMovie = !!platformConfig?.provider;
-            const canFetchTv    = !!platformConfig?.network;
-
-            if (canFetchMovie && canFetchTv) {
-                const [movies, tvs] = await Promise.all([
-                    fetchFromEndpoint("movie", category, page, platform),
-                    fetchFromEndpoint("tv", category, page, platform)
-                ]);
-                items = [...movies, ...tvs];
-            } else if (canFetchTv) {
-                items = await fetchFromEndpoint("tv", category, page, platform);
-            } else if (canFetchMovie) {
-                items = await fetchFromEndpoint("movie", category, page, platform);
-            }
-        }
+        const batches = await Promise.all(endpoints.map(type => fetchEndpoint(type, options)));
+        let items = batches.flat();
 
         if (items.length === 0) {
-            return [{ id: "empty", type: "text", title: "无数据",
-                description: `在 [${platformConfig?.name || platform}] 暂未找到符合该条件的影视记录` }];
+            return options.page === 1
+                ? [{ id: "empty", type: "text", title: "无数据", description: buildUnsupportedMessage(options) }]
+                : [];
         }
 
-        return items;
+        if (endpoints.length > 1 || options.sort_by === "recent_hot") {
+            items = mergeAndSortItems(items, options.sort_by);
+        }
 
+        return stripInternalFields(items);
     } catch (error) {
-        return [{ id: "error", type: "text", title: "网络异常", description: "请求失败，请重试" }];
+        console.error("加载全网聚合筛选失败:", error);
+        return [{ id: "error", type: "text", title: "网络异常", description: "请求失败，请下拉刷新重试" }];
     }
 }
-
