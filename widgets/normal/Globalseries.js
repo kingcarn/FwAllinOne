@@ -9,7 +9,7 @@ WidgetMetadata = {
     title: "KC's 全球影视专区",
     description: "自由切换全球十几个国家与地区，探索纯正的本土电影与剧集",
     author: "KingCarn",
-    version: "2.2.0", // 🚀 新增模块3：TMDB播出平台（Watch Provider）
+    version: "2.2.1", // 🔧 优化模块2：支持影+剧混排与纪录片/近期热门高召回分页
     requiredVersion: "0.0.1",
     modules: [
         // ================= 模块 1：全球探索发现 =================
@@ -71,7 +71,7 @@ WidgetMetadata = {
             title: "🏷️ 高级类型榜单",
             functionName: "loadGenreRank",
             type: "video", // 保留你需要的自适应排版
-            cacheDuration: 3600,
+            cacheDuration: 300,
             params: [
                 {
                     name: "mediaType",
@@ -79,6 +79,7 @@ WidgetMetadata = {
                     type: "enumeration",
                     value: "movie",
                     enumOptions: [
+                        { title: "🌟 全部 (影+剧)", value: "all" },
                         { title: "🎬 电影 (Movie)", value: "movie" },
                         { title: "📺 电视剧 (TV)", value: "tv" }
                     ]
@@ -366,121 +367,289 @@ const REGION_MAP = {
     "usgb": "US|GB|FR|DE|IT|ES|SE|NO|FI|NL|BE|CH|AT|IE"
 };
 
-async function loadGenreRank(params = {}) {
-    const page = parseInt(params.page) || 1;
-    const { mediaType = "movie", genre = "scifi", region = "all", sort_by = "popularity" } = params;
+const GENRE_RANK_RECENT_WINDOW_DAYS = 180;
+const GENRE_RANK_HALF_LIFE_DAYS = 90;
+const GENRE_RANK_PRIOR_MEAN = 6.5;
+const GENRE_RANK_PRIOR_WEIGHT = 20;
+const GENRE_RANK_SPARSE_THRESHOLD = 15;
+const GENRE_RANK_ASIAN_REGIONS = new Set(["cn", "hktw", "jp", "kr", "in", "apac2"]);
+const GENRE_RANK_LOW_VOTE_GENRES = new Set(["documentary"]);
+const GENRE_RANK_MODE_CACHE = {};
 
-    let genreId = "";
-    if (genre !== "all") genreId = ADVANCED_GENRE_MAP[genre] ? ADVANCED_GENRE_MAP[genre][mediaType] : "";
-    const originCountry = REGION_MAP[region] || "";
+function getGenreRankDateWindow(daysAgo) {
+    const now = new Date();
+    const past = new Date(now.getTime() - daysAgo * 86400000);
+    return {
+        today: now.toISOString().split("T")[0],
+        floor: past.toISOString().split("T")[0]
+    };
+}
+
+/** 针对纪录片与亚洲片库在 TMDB 普遍缺评分人数的特点动态放宽 vote_count 下限 */
+function resolveGenreVoteFloor(sortBy, { region, genre }) {
+    const isGlobal = region === "all" && genre === "all";
+    const isLowVote = GENRE_RANK_ASIAN_REGIONS.has(region) || GENRE_RANK_LOW_VOTE_GENRES.has(genre);
+
+    if (sortBy === "rating") {
+        if (isGlobal) return 30;
+        return isLowVote ? 3 : 10;
+    }
+    if (sortBy === "recent_hot") {
+        if (isGlobal) return 10;
+        return isLowVote ? 0 : 2;
+    }
+    if (sortBy === "popularity") {
+        if (isGlobal) return 5;
+        return isLowVote ? 0 : 2;
+    }
+    if (sortBy === "time_desc" && isLowVote) {
+        return 0;
+    }
+    return 1;
+}
+
+/** 构建模块2单个 TMDB discover 端点的查询参数 */
+function buildGenreRankParams(
+    endpointType,
+    { genre, region, sort_by, page },
+    { voteFloorOverride, windowDays = GENRE_RANK_RECENT_WINDOW_DAYS, tvRecentDateMode = "air_date" } = {}
+) {
+    const isMovie = endpointType === "movie";
+    const { today } = getGenreRankDateWindow(0);
+    const dateKey = isMovie ? "primary_release_date" : "first_air_date";
 
     let tmdbSortBy = "popularity.desc";
     if (sort_by === "rating") tmdbSortBy = "vote_average.desc";
-    else if (sort_by === "time_desc") tmdbSortBy = mediaType === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
-    else if (sort_by === "time_asc") tmdbSortBy = mediaType === "movie" ? "primary_release_date.asc" : "first_air_date.asc";
-    // recent_hot 默认先用流行趋势倒序
+    else if (sort_by === "time_desc") tmdbSortBy = `${dateKey}.desc`;
+    else if (sort_by === "time_asc") tmdbSortBy = `${dateKey}.asc`;
 
-    const queryParams = {
+    const qp = {
         language: "zh-CN",
         page: page,
         sort_by: tmdbSortBy,
-        include_adult: false,
-        include_video: false
+        include_adult: false
     };
+    if (isMovie) {
+        qp.include_video = false;
+    } else {
+        qp.include_null_first_air_dates = false;
+    }
 
-    if (genreId) queryParams.with_genres = genreId;
-    if (originCountry) queryParams.with_origin_country = originCountry;
-    // 主流宽松
-    queryParams["vote_count.gte"] = sort_by === "rating" ? 10 : 3;
+    const genreId = genre !== "all" && ADVANCED_GENRE_MAP[genre] ? ADVANCED_GENRE_MAP[genre][endpointType] : "";
+    if (genreId) qp.with_genres = genreId;
 
-    // 时间筛选逻辑 for recent_hot
-    let minYear = (new Date()).getFullYear() - 2; // 取近2年
-    let dateFloor = `${minYear}-01-01`;
+    const originCountry = REGION_MAP[region] || "";
+    if (originCountry) qp.with_origin_country = originCountry;
 
-    if (sort_by === "time_desc" || sort_by === "time_asc" || sort_by === "recent_hot") {
-        const today = new Date();
-        today.setMonth(today.getMonth() + 1);
-        const maxDate = today.toISOString().split('T')[0];
-        if (mediaType === "movie") {
-            queryParams["primary_release_date.lte"] = maxDate;
-            if (sort_by === "recent_hot") queryParams["primary_release_date.gte"] = dateFloor;
+    const voteFloor = voteFloorOverride !== undefined
+        ? voteFloorOverride
+        : resolveGenreVoteFloor(sort_by, { region, genre });
+    if (voteFloor > 0) {
+        qp["vote_count.gte"] = voteFloor;
+    }
+
+    if (sort_by === "recent_hot") {
+        if (windowDays && windowDays > 0) {
+            const { floor } = getGenreRankDateWindow(windowDays);
+            if (isMovie) {
+                qp["primary_release_date.gte"] = floor;
+                qp["primary_release_date.lte"] = today;
+            } else if (tvRecentDateMode === "first_air_date") {
+                qp["first_air_date.gte"] = floor;
+                qp["first_air_date.lte"] = today;
+            } else {
+                qp["air_date.gte"] = floor;
+                qp["air_date.lte"] = today;
+                qp["first_air_date.lte"] = today;
+            }
         } else {
-            queryParams["first_air_date.lte"] = maxDate;
-            if (sort_by === "recent_hot") queryParams["first_air_date.gte"] = dateFloor;
+            qp[`${dateKey}.lte`] = today;
+        }
+    } else if (sort_by === "rating" || sort_by === "time_desc" || sort_by === "time_asc") {
+        qp[`${dateKey}.lte`] = today;
+    }
+
+    return qp;
+}
+
+function dedupeGenreRawItems(items) {
+    const seen = new Set();
+    const out = [];
+    for (const item of items) {
+        const key = String(item && item.id != null ? item.id : "");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+    }
+    return out;
+}
+
+/** 近期热门综合打分：对数热度 + 贝叶斯置信评分 + 连续时间衰减（带低热度门控） */
+function scoreGenreRecentHot(items) {
+    if (!items || items.length === 0) return items;
+
+    const nowMs = Date.now();
+    const maxPop = Math.max(...items.map(i => i._popularity), 0);
+    const logPopCap = Math.max(Math.log1p(maxPop), Math.log1p(100));
+
+    items.forEach(item => {
+        const popScore = Math.log1p(Math.max(0, item._popularity)) / logPopCap;
+        const bayes = (item._voteCount > 0 && item._rating > 0)
+            ? (item._voteCount * item._rating + GENRE_RANK_PRIOR_WEIGHT * GENRE_RANK_PRIOR_MEAN)
+              / (item._voteCount + GENRE_RANK_PRIOR_WEIGHT)
+            : 5.5;
+        const ratingScore = Math.max(0, Math.min(1, (bayes - 4.0) / 5.0));
+        const daysAgo = item._dateMs > 0
+            ? Math.max(0, (nowMs - item._dateMs) / 86400000)
+            : GENRE_RANK_RECENT_WINDOW_DAYS;
+        const popGate = Math.min(1, Math.max(0, item._popularity) / 3);
+        const freshnessScore = Math.exp(-daysAgo / GENRE_RANK_HALF_LIFE_DAYS) * popGate;
+
+        item._recentScore = 0.45 * popScore + 0.20 * ratingScore + 0.35 * freshnessScore;
+    });
+
+    items.sort((a, b) => b._recentScore - a._recentScore);
+    return items;
+}
+
+function mergeAndSortGenreItems(items, sortBy) {
+    if (sortBy === "recent_hot") return scoreGenreRecentHot(items);
+    if (sortBy === "popularity") items.sort((a, b) => b._popularity - a._popularity);
+    else if (sortBy === "rating") items.sort((a, b) => b._rating - a._rating || b._voteCount - a._voteCount);
+    else if (sortBy === "time_desc") items.sort((a, b) => b._dateMs - a._dateMs);
+    else if (sortBy === "time_asc") items.sort((a, b) => (a._dateMs || Number.MAX_SAFE_INTEGER) - (b._dateMs || Number.MAX_SAFE_INTEGER));
+    return items;
+}
+
+function formatGenreRankItem(item, endpointType) {
+    if (!item || !(item.title || item.name)) return null;
+    const date = item.release_date || item.first_air_date || "";
+    const year = date ? date.substring(0, 4) : "未知";
+    const voteAverage = Number(item.vote_average) || 0;
+    const score = voteAverage > 0 ? voteAverage.toFixed(1) : "暂无评分";
+    const typeTag = endpointType === "movie" ? "🎬" : "📺";
+
+    return {
+        id: String(item.id),
+        tmdbId: parseInt(item.id, 10),
+        type: "tmdb",
+        mediaType: endpointType,
+        title: item.title || item.name,
+        subTitle: `⭐ ${score} | ${year}`,
+        description: `${typeTag} ${date || year} · ⭐ ${score}\n${item.overview || "暂无简介"}`,
+        releaseDate: date,
+        year: year,
+        posterPath: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
+        backdropPath: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : "",
+        rating: parseFloat(score) || 0,
+        _rating: voteAverage,
+        _voteCount: Number(item.vote_count) || 0,
+        _popularity: Number(item.popularity) || 0,
+        _dateMs: date ? Date.parse(date) || 0 : 0
+    };
+}
+
+function stripGenreInternalFields(items) {
+    return items.map(({ _rating, _voteCount, _popularity, _dateMs, _recentScore, ...publicItem }) => publicItem);
+}
+
+/** 请求单个端点的分类榜单并在首屏稀疏时自动放宽条件、记住有效模式以保证翻页连续 */
+async function fetchGenreRankEndpoint(endpointType, options) {
+    const endpoint = `/discover/${endpointType}`;
+    const cacheKey = `${endpointType}|${options.region}|${options.genre}|${options.sort_by}`;
+
+    const baseOverrides = options.page > 1 && GENRE_RANK_MODE_CACHE[cacheKey]
+        ? { ...GENRE_RANK_MODE_CACHE[cacheKey] }
+        : {};
+    let winningOverrides = { ...baseOverrides };
+
+    const initialParams = buildGenreRankParams(endpointType, options, baseOverrides);
+    const initialRes = await Widget.tmdb.get(endpoint, { params: initialParams });
+    let results = initialRes?.results || [];
+
+    // 首屏无结果时先放宽评分人数门槛；近期热门若结果仍稀疏则自动扩窗，并缓存给后续页保持一致分页
+    if (options.page === 1) {
+        if (results.length === 0 && (initialParams["vote_count.gte"] || 0) > 0) {
+            const ov = { ...baseOverrides, voteFloorOverride: 0 };
+            const retryRes = await Widget.tmdb.get(endpoint, {
+                params: buildGenreRankParams(endpointType, options, ov)
+            });
+            results = retryRes?.results || [];
+            winningOverrides = ov;
+        }
+        if (results.length < GENRE_RANK_SPARSE_THRESHOLD && options.sort_by === "recent_hot") {
+            for (const fallbackDays of [365, 0]) {
+                const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: fallbackDays };
+                const retryRes = await Widget.tmdb.get(endpoint, {
+                    params: buildGenreRankParams(endpointType, options, ov)
+                });
+                const nextResults = retryRes?.results || [];
+                if (nextResults.length > results.length) {
+                    results = nextResults;
+                    winningOverrides = ov;
+                }
+                if (results.length >= GENRE_RANK_SPARSE_THRESHOLD) break;
+            }
+        }
+        if (results.length > 0) {
+            GENRE_RANK_MODE_CACHE[cacheKey] = winningOverrides;
         }
     }
 
-    try {
-       // 对于recent_hot，我们需要获取更多数据来进行本地排序
-       // 但为了支持分页，我们可以每页获取后单独排序，或者调整策略
-       // 这里采用每页获取40条（TMDB最大每页20条，所以需要获取2页？但API不支持）
-       // 更好的方案：仍然使用标准分页，但在每页内进行本地重排序
-       const res = await Widget.tmdb.get(`/discover/${mediaType}`, { params: queryParams });
-       let items = res.results || [];
-
-       // --- recent_hot贝叶斯排序 ---
-       if (sort_by === "recent_hot") {
-           // 对于recent_hot，我们需要保持分页能力
-           // 但为了排序的准确性，可以获取更多数据（但会牺牲性能）
-           // 这里我们保持原有逻辑，但移除强制page=1的限制
-           
-
-           if (items.length > 0) {
-               // 求出热门/评分最大/年份最大、最小做归一化
-               let maxPop = Math.max(...items.map(i => i.popularity || 0));
-               let minPop = Math.min(...items.map(i => i.popularity || 0));
-               let maxScore = Math.max(...items.map(i => i.vote_average || 0));
-               let minScore = Math.min(...items.map(i => i.vote_average || 0));
-               let maxYear = Math.max(...items.map(i => {
-                   let date = i.release_date || i.first_air_date || "";
-                   return date ? Number(date.slice(0, 4)) : minYear;
-               }));
-
-               // 计算综合分并排序
-               items.forEach(i => {
-                   // 1. 热门分归一化(0~1)
-                   let popNorm = maxPop > minPop ? (i.popularity - minPop) / (maxPop - minPop) : 0;
-                   // 2. 评分分归一化(0~1)
-                   let scoreNorm = maxScore > minScore ? (i.vote_average - minScore) / (maxScore - minScore) : 0;
-                   // 3. 年份分归一化(新更高)
-                   let year = 0;
-                   let date = i.release_date || i.first_air_date || "";
-                   if (date) year = Number(date.slice(0, 4));
-                   let yearNorm = maxYear > minYear ? (year - minYear) / (maxYear - minYear) : 0;
-
-                   // 贝叶斯加权综合分（调节权重）
-                   i._recent_hot_weight = 0.3 * popNorm + 0.15 * scoreNorm + 0.55 * yearNorm;
-               });
-               
-               // 在当前页内按综合分排序
-               items.sort((a, b) => b._recent_hot_weight - a._recent_hot_weight);
-           }
+    // 剧集「近期热门」首屏同步拉取近半年全新首播流与在更流，避免新播纪录片被老牌多季节目压出首屏
+    const effectiveWindow = winningOverrides.windowDays !== undefined
+        ? winningOverrides.windowDays
+        : GENRE_RANK_RECENT_WINDOW_DAYS;
+    if (options.page === 1 && options.sort_by === "recent_hot" && endpointType === "tv" && effectiveWindow > 0) {
+        try {
+            const premiereRes = await Widget.tmdb.get(endpoint, {
+                params: buildGenreRankParams(endpointType, options, {
+                    ...winningOverrides,
+                    tvRecentDateMode: "first_air_date"
+                })
+            });
+            const premiereResults = premiereRes?.results || [];
+            if (premiereResults.length > 0) {
+                results = dedupeGenreRawItems(results.concat(premiereResults));
+            }
+        } catch (err) {
+            // 新首播附加召回失败时保留主列表，不影响展示
         }
+    }
+
+    return results.map(item => formatGenreRankItem(item, endpointType)).filter(Boolean);
+}
+
+async function loadGenreRank(params = {}) {
+    const options = {
+        page: Math.max(1, parseInt(params.page, 10) || 1),
+        mediaType: params.mediaType || "movie",
+        genre: params.genre || "scifi",
+        region: params.region || "all",
+        sort_by: params.sort_by || "popularity"
+    };
+
+    const endpoints = options.mediaType === "all"
+        ? ["movie", "tv"]
+        : [options.mediaType === "tv" ? "tv" : "movie"];
+
+    try {
+        const batches = await Promise.all(
+            endpoints.map(type => fetchGenreRankEndpoint(type, options))
+        );
+        let items = batches.reduce((acc, batch) => acc.concat(batch), []);
 
         if (items.length === 0) {
-            return page === 1 ? [{ id: "empty", type: "text", title: "未找到符合条件的影视", description: "请尝试更换国家或类型" }] : [];
+            return options.page === 1
+                ? [{ id: "empty", type: "text", title: "未找到符合条件的影视", description: "请尝试更换国家或类型" }]
+                : [];
         }
 
-        return items.map(item => {
-            const date = item.release_date || item.first_air_date || "";
-            const year = date ? date.substring(0, 4) : "未知";
-            const score = item.vote_average ? item.vote_average.toFixed(1) : "暂无评分";
-            return {
-                id: String(item.id),
-                tmdbId: parseInt(item.id),
-                type: "tmdb",
-                mediaType: mediaType,
-                title: item.title || item.name,
-                subTitle: `⭐ ${score} | ${year}`,
-                description: `${date} · ⭐ ${score}\n${item.overview || "暂无简介"}`,
-                releaseDate: date,
-                year: year,
-                posterPath: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
-                backdropPath: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : "",
-                rating: parseFloat(score) || 0
-            };
-        });
+        if (endpoints.length > 1 || options.sort_by === "recent_hot") {
+            items = mergeAndSortGenreItems(items, options.sort_by);
+        }
 
+        return stripGenreInternalFields(items);
     } catch (error) {
         console.error("加载榜单失败:", error);
         return [{ id: "err", type: "text", title: "加载失败", description: "网络连接异常，请重试" }];
