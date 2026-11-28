@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.6",
+    version: "2.0.7",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -286,23 +286,30 @@ function buildItem(item, endpointType, platformKey, platformLabel) {
 
 function resolveVoteFloor(sortBy, { provider, region, genre }) {
     const isGlobal = provider === "all" && region === "all" && genre === "all";
-    const isAsianOrNarrow = ASIAN_CHANNELS.has(provider)
-        || (provider !== "all" && region !== "all")
-        || (ASIAN_REGIONS.has(region) && genre !== "all");
+    const isAsianOrVariety = genre === "variety"
+        || ASIAN_CHANNELS.has(provider)
+        || ASIAN_REGIONS.has(region);
+    const isNarrow = isAsianOrVariety || (provider !== "all" && region !== "all");
 
     if (sortBy === "rating") {
         if (isGlobal) return 50;
-        return isAsianOrNarrow ? 5 : 15;
+        return isNarrow ? 5 : 15;
     }
     if (sortBy === "recent_hot") {
         if (isGlobal) return 10;
-        return isAsianOrNarrow ? 1 : 3;
+        // 亚洲/国内新片新综在 TMDB 普遍缺评分人数，放开 vote_count 下限避免漏掉新热播节目
+        if (isAsianOrVariety) return 0;
+        return isNarrow ? 1 : 3;
     }
     if (sortBy === "popularity") {
         if (isGlobal) return 5;
-        return isAsianOrNarrow ? 1 : 2;
+        if (isAsianOrVariety) return 0;
+        return isNarrow ? 1 : 2;
     }
-    // time_desc / time_asc 仅过滤完全无票的无效占位条目
+    if (sortBy === "time_desc" && (genre === "variety" || ASIAN_CHANNELS.has(provider))) {
+        return 0;
+    }
+    // time_desc / time_asc 默认仅过滤完全无票的无效占位条目
     return 1;
 }
 
@@ -322,7 +329,7 @@ function canSupportEndpoint(endpointType, { provider, genre }) {
 function buildDiscoverParams(
     endpointType,
     { provider, region, genre, sort_by, page },
-    { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS, useExcludeGenres = true } = {}
+    { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS, useExcludeGenres = true, tvRecentDateMode = "air_date" } = {}
 ) {
     const isMovie = endpointType === "movie";
     const { today } = getDateWindow(0);
@@ -384,8 +391,12 @@ function buildDiscoverParams(
             if (isMovie) {
                 qp["primary_release_date.gte"] = floor;
                 qp["primary_release_date.lte"] = today;
+            } else if (tvRecentDateMode === "first_air_date") {
+                // 新开播流：专门打捞近 180 天全新首播但尚未累积多季老热度的黑马新剧/新综
+                qp["first_air_date.gte"] = floor;
+                qp["first_air_date.lte"] = today;
             } else {
-                // 剧集/综艺多为多季连续更新，用 air_date 卡最近有更新播出的剧集，避免漏掉老牌续播节目
+                // 在更流：用 air_date 卡最近有更新播出的剧集，避免漏掉老牌续播节目
                 qp["air_date.gte"] = floor;
                 qp["air_date.lte"] = today;
                 qp["first_air_date.lte"] = today;
@@ -431,13 +442,14 @@ function scoreAndSortRecentHot(items) {
             : 5.5;
         const ratingScore = Math.max(0, Math.min(1, (bayes - 4.0) / 5.0));
 
-        // 3. 连续天数衰减（替代整年阶跃）
+        // 3. 连续天数衰减（替代整年阶跃），并用低热度门控防止 0 流量占位词条冲榜
         const daysAgo = item._dateMs > 0
             ? Math.max(0, (nowMs - item._dateMs) / 86400000)
             : RECENT_HOT_WINDOW_DAYS;
-        const freshnessScore = Math.exp(-daysAgo / RECENT_HOT_HALF_LIFE_DAYS);
+        const popGate = Math.min(1, Math.max(0, item._popularity) / 3);
+        const freshnessScore = Math.exp(-daysAgo / RECENT_HOT_HALF_LIFE_DAYS) * popGate;
 
-        item._recentScore = 0.50 * popScore + 0.25 * ratingScore + 0.25 * freshnessScore;
+        item._recentScore = 0.45 * popScore + 0.20 * ratingScore + 0.35 * freshnessScore;
     });
 
     items.sort((a, b) => b._recentScore - a._recentScore);
@@ -495,11 +507,35 @@ async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides
     }
 }
 
+const RESOLVED_MODE_CACHE = {};
+
+function getModeCacheKey(endpointType, { provider, region, genre, sort_by }) {
+    return `${endpointType}|${provider}|${region}|${genre}|${sort_by}`;
+}
+
+function dedupeById(items) {
+    const seen = new Set();
+    const out = [];
+    for (const item of items) {
+        const key = String(item?.id ?? "");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+    }
+    return out;
+}
+
 async function fetchEndpoint(endpointType, options) {
     const platformLabel = PLATFORM_MAP[options.provider]?.name || "全部";
     const endpoint = `/discover/${endpointType}`;
+    const cacheKey = getModeCacheKey(endpointType, options);
 
-    let attempt = await queryDiscoverStep(endpoint, endpointType, options, {});
+    const baseOverrides = options.page > 1 && RESOLVED_MODE_CACHE[cacheKey]
+        ? { ...RESOLVED_MODE_CACHE[cacheKey] }
+        : {};
+    let winningOverrides = { ...baseOverrides };
+
+    let attempt = await queryDiscoverStep(endpoint, endpointType, options, baseOverrides);
     let results = attempt.filtered;
     let hasSuccess = !attempt.error;
     let lastError = attempt.error;
@@ -507,48 +543,73 @@ async function fetchEndpoint(endpointType, options) {
         attempt.error ? `1:err=${attempt.error}` : `1:raw=${attempt.raw.length}/ok=${results.length}`
     ];
 
-    // 首屏窄条件为空或单步异常时的逐级兜底：放宽投票 -> 放宽时间窗口 -> 取消 without_genres 重试
-    if (results.length === 0 && options.page === 1) {
+    // 首屏无结果，或翻页时请求本身异常（如 without_genres 不被适配器支持）则触发降级恢复
+    const shouldRecover = (results.length === 0 && options.page === 1) || (attempt.error && options.page > 1);
+    if (shouldRecover) {
         if ((attempt.qp["vote_count.gte"] || 0) > 0) {
-            attempt = await queryDiscoverStep(endpoint, endpointType, options, { voteFloorOverride: 0 });
+            const ov = { ...baseOverrides, voteFloorOverride: 0 };
+            attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
             if (!attempt.error) hasSuccess = true;
             else lastError = attempt.error;
             results = attempt.filtered;
+            if (results.length > 0) winningOverrides = ov;
             trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
         }
-        if (results.length === 0 && options.sort_by === "recent_hot") {
+        if (results.length === 0 && options.sort_by === "recent_hot" && options.page === 1) {
             for (const fallbackDays of [365, 0]) {
-                attempt = await queryDiscoverStep(endpoint, endpointType, options, {
-                    voteFloorOverride: 0,
-                    windowDays: fallbackDays
-                });
+                const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: fallbackDays };
+                attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
                 if (!attempt.error) hasSuccess = true;
                 else lastError = attempt.error;
                 results = attempt.filtered;
                 trace.push(attempt.error ? `3(d${fallbackDays}):err=${attempt.error}` : `3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${results.length}`);
-                if (results.length > 0) break;
+                if (results.length > 0) {
+                    winningOverrides = ov;
+                    break;
+                }
             }
         }
-        if (results.length === 0 && endpointType === "tv" && GENRE_ID_MAP[options.genre]?.tvExclude) {
-            const retryWindows = options.sort_by === "recent_hot" ? [180, 0] : [undefined];
+        if (results.length === 0 && endpointType === "tv" && GENRE_ID_MAP[options.genre]?.tvExclude && baseOverrides.useExcludeGenres !== false) {
+            const retryWindows = options.sort_by === "recent_hot" && options.page === 1
+                ? [180, 0]
+                : [baseOverrides.windowDays];
             for (const w of retryWindows) {
-                attempt = await queryDiscoverStep(endpoint, endpointType, options, {
-                    voteFloorOverride: 0,
-                    windowDays: w,
-                    useExcludeGenres: false
-                });
+                const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
+                attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
                 if (!attempt.error) hasSuccess = true;
                 else lastError = attempt.error;
                 results = attempt.filtered;
                 const tag = w === undefined ? "def" : w;
                 trace.push(attempt.error ? `4(noExcl,${tag}):err=${attempt.error}` : `4(noExcl,${tag}):raw=${attempt.raw.length}/ok=${results.length}`);
-                if (results.length > 0) break;
+                if (results.length > 0) {
+                    winningOverrides = ov;
+                    break;
+                }
             }
         }
     }
 
     if (!hasSuccess && lastError) {
         throw new Error(lastError);
+    }
+
+    if (options.page === 1 && results.length > 0) {
+        RESOLVED_MODE_CACHE[cacheKey] = winningOverrides;
+    }
+
+    // 近期热门首屏剧集双路召回：在更流 (air_date) + 近半年新首播流 (first_air_date)，避免新黑马被老牌多季节目压出首屏
+    const effectiveWindow = winningOverrides.windowDays !== undefined
+        ? winningOverrides.windowDays
+        : RECENT_HOT_WINDOW_DAYS;
+    if (options.page === 1 && options.sort_by === "recent_hot" && endpointType === "tv" && effectiveWindow > 0) {
+        const premiereAttempt = await queryDiscoverStep(endpoint, endpointType, options, {
+            ...winningOverrides,
+            tvRecentDateMode: "first_air_date"
+        });
+        if (!premiereAttempt.error && premiereAttempt.filtered.length > 0) {
+            results = dedupeById(results.concat(premiereAttempt.filtered));
+            trace.push(`prem:raw=${premiereAttempt.raw.length}/ok=${premiereAttempt.filtered.length}`);
+        }
     }
 
     const items = results
