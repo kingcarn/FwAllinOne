@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.5",
+    version: "2.0.6",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -230,7 +230,7 @@ function extractGenreIds(item) {
         return item.genre_ids.map(Number).filter(Boolean);
     }
     if (Array.isArray(item?.genres) && item.genres.length > 0) {
-        return item.genres.map(g => Number(g?.id ?? g)).filter(Boolean);
+        return item.genres.map(g => Number(g && g.id != null ? g.id : g)).filter(Boolean);
     }
     return [];
 }
@@ -484,10 +484,15 @@ function filterByGenreSanity(results, endpointType, genre) {
 
 async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides) {
     const qp = buildDiscoverParams(endpointType, options, paramOverrides);
-    const res = await Widget.tmdb.get(endpoint, { params: qp });
-    const raw = res?.results || [];
-    const filtered = filterByGenreSanity(raw, endpointType, options.genre);
-    return { qp, raw, filtered };
+    try {
+        const res = await Widget.tmdb.get(endpoint, { params: qp });
+        const raw = res?.results || [];
+        const filtered = filterByGenreSanity(raw, endpointType, options.genre);
+        return { qp, raw, filtered, error: null };
+    } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        return { qp, raw: [], filtered: [], error: msg };
+    }
 }
 
 async function fetchEndpoint(endpointType, options) {
@@ -496,14 +501,20 @@ async function fetchEndpoint(endpointType, options) {
 
     let attempt = await queryDiscoverStep(endpoint, endpointType, options, {});
     let results = attempt.filtered;
-    const trace = [`1:raw=${attempt.raw.length}/ok=${results.length}`];
+    let hasSuccess = !attempt.error;
+    let lastError = attempt.error;
+    const trace = [
+        attempt.error ? `1:err=${attempt.error}` : `1:raw=${attempt.raw.length}/ok=${results.length}`
+    ];
 
-    // 首屏窄条件为空时的逐级兜底：放宽投票 -> 放宽时间窗口 -> 取消 without_genres 重试
+    // 首屏窄条件为空或单步异常时的逐级兜底：放宽投票 -> 放宽时间窗口 -> 取消 without_genres 重试
     if (results.length === 0 && options.page === 1) {
         if ((attempt.qp["vote_count.gte"] || 0) > 0) {
             attempt = await queryDiscoverStep(endpoint, endpointType, options, { voteFloorOverride: 0 });
+            if (!attempt.error) hasSuccess = true;
+            else lastError = attempt.error;
             results = attempt.filtered;
-            trace.push(`2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
+            trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
         }
         if (results.length === 0 && options.sort_by === "recent_hot") {
             for (const fallbackDays of [365, 0]) {
@@ -511,8 +522,10 @@ async function fetchEndpoint(endpointType, options) {
                     voteFloorOverride: 0,
                     windowDays: fallbackDays
                 });
+                if (!attempt.error) hasSuccess = true;
+                else lastError = attempt.error;
                 results = attempt.filtered;
-                trace.push(`3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${results.length}`);
+                trace.push(attempt.error ? `3(d${fallbackDays}):err=${attempt.error}` : `3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${results.length}`);
                 if (results.length > 0) break;
             }
         }
@@ -524,18 +537,24 @@ async function fetchEndpoint(endpointType, options) {
                     windowDays: w,
                     useExcludeGenres: false
                 });
+                if (!attempt.error) hasSuccess = true;
+                else lastError = attempt.error;
                 results = attempt.filtered;
-                trace.push(`4(noExcl,${w === undefined ? "def" : w}):raw=${attempt.raw.length}/ok=${results.length}`);
+                const tag = w === undefined ? "def" : w;
+                trace.push(attempt.error ? `4(noExcl,${tag}):err=${attempt.error}` : `4(noExcl,${tag}):raw=${attempt.raw.length}/ok=${results.length}`);
                 if (results.length > 0) break;
             }
         }
     }
 
+    if (!hasSuccess && lastError) {
+        throw new Error(lastError);
+    }
+
     const items = results
         .map(item => buildItem(item, endpointType, options.provider, platformLabel))
         .filter(Boolean);
-    items._debugTrace = trace.join(",");
-    return items;
+    return { items, trace: trace.join(",") };
 }
 
 function buildUnsupportedMessage(options, debugTrace) {
@@ -547,7 +566,7 @@ function buildUnsupportedMessage(options, debugTrace) {
         return `[${platformName}] 在 TMDB 仅提供剧集/电视网片单，请将影视类型切换为「剧集」或「全部」。`;
     }
     const base = `在当前筛选条件下（${platformName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
-    return debugTrace ? `${base}\n[${options.mediaType}/${options.region}/${options.genre}/${options.sort_by} ${debugTrace}]` : base;
+    return debugTrace ? `${base} [${options.mediaType}/${options.region}/${options.genre}/${options.sort_by} ${debugTrace}]` : base;
 }
 
 async function loadPlatformList(params = {}) {
@@ -572,13 +591,13 @@ async function loadPlatformList(params = {}) {
 
     try {
         const batches = await Promise.all(endpoints.map(type => fetchEndpoint(type, options)));
-        const debugTrace = batches.map(b => b._debugTrace).filter(Boolean).join(" | ");
-        let items = batches.flat();
+        const debugTrace = batches.map(b => b.trace).filter(Boolean).join(" | ");
+        let items = batches.reduce((acc, b) => acc.concat(b.items), []);
 
         if (items.length === 0) {
-            return options.page === 1
-                ? [{ id: "empty", type: "text", title: "无数据", description: buildUnsupportedMessage(options, debugTrace) }]
-                : [];
+            if (options.page !== 1) return [];
+            const msg = buildUnsupportedMessage(options, debugTrace);
+            return [{ id: "empty", type: "text", title: `无数据 (${options.genre}/${options.sort_by})`, subTitle: debugTrace, description: msg }];
         }
 
         if (endpoints.length > 1 || options.sort_by === "recent_hot") {
@@ -588,6 +607,7 @@ async function loadPlatformList(params = {}) {
         return stripInternalFields(items);
     } catch (error) {
         console.error("加载全网聚合筛选失败:", error);
-        return [{ id: "error", type: "text", title: "网络异常", description: "请求失败，请下拉刷新重试" }];
+        const errMsg = error && error.message ? error.message : String(error || "未知错误");
+        return [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }];
     }
 }
