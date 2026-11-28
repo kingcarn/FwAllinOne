@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.2",
+    version: "2.0.3",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -186,7 +186,7 @@ const GENRE_ID_MAP = {
     romance:     { movie: "10749", tv: "10749" },
     animation:   { movie: "16", tv: "16" },
     documentary: { movie: "99", tv: "99" },
-    variety:     { movie: null, tv: "10764|10767" },
+    variety:     { movie: null, tv: "10764|10767", tvExclude: "18,16,10765,10766,10759,10763,10768" },
     war:         { movie: "10752", tv: "10768" },
     history:     { movie: "36", tv: "36|10768" },
     family:      { movie: "10751", tv: "10751" },
@@ -285,12 +285,10 @@ function resolveVoteFloor(sortBy, { provider, region, genre }) {
     }
     if (sortBy === "recent_hot") {
         if (isGlobal) return 10;
-        if (isAsianOrNarrow && (genre === "variety" || ASIAN_CHANNELS.has(provider))) return 0;
         return isAsianOrNarrow ? 1 : 3;
     }
     if (sortBy === "popularity") {
         if (isGlobal) return 5;
-        if (isAsianOrNarrow && (genre === "variety" || ASIAN_CHANNELS.has(provider))) return 0;
         return isAsianOrNarrow ? 1 : 2;
     }
     // time_desc / time_asc 仅过滤完全无票的无效占位条目
@@ -349,8 +347,10 @@ function buildDiscoverParams(
 
     // 3. 题材筛选
     if (genre !== "all" && GENRE_ID_MAP[genre]) {
-        const genreId = GENRE_ID_MAP[genre][endpointType];
+        const genreCfg = GENRE_ID_MAP[genre];
+        const genreId = genreCfg[endpointType];
         if (genreId) qp.with_genres = genreId;
+        if (!isMovie && genreCfg.tvExclude) qp.without_genres = genreCfg.tvExclude;
     }
 
     // 4. 排序与时间窗口
@@ -453,20 +453,34 @@ function stripInternalFields(items) {
 
 // ================= 4. 请求与入口 =================
 
+const VARIETY_EXCLUDED_GENRE_IDS = new Set(
+    (GENRE_ID_MAP.variety.tvExclude || "").split(",").map(Number).filter(Boolean)
+);
+
+function filterByGenreSanity(results, endpointType, genre) {
+    if (endpointType !== "tv" || genre !== "variety") return results;
+    return results.filter(item => {
+        if (!Array.isArray(item.genre_ids) || item.genre_ids.length === 0) return true;
+        const hasVarietyTag = item.genre_ids.includes(10764) || item.genre_ids.includes(10767);
+        const hasDramaTag = item.genre_ids.some(id => VARIETY_EXCLUDED_GENRE_IDS.has(id));
+        return hasVarietyTag && !hasDramaTag;
+    });
+}
+
 async function fetchEndpoint(endpointType, options) {
     const platformLabel = PLATFORM_MAP[options.provider]?.name || "全部";
     const endpoint = `/discover/${endpointType}`;
 
     let qp = buildDiscoverParams(endpointType, options);
     let res = await Widget.tmdb.get(endpoint, { params: qp });
-    let results = res?.results || [];
+    let results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
 
     // 首屏窄条件为空时的逐级兜底：先放宽投票门槛，再对近期热门放宽时间窗口
     if (results.length === 0 && options.page === 1) {
         if ((qp["vote_count.gte"] || 0) > 0) {
             qp = buildDiscoverParams(endpointType, options, { voteFloorOverride: 0 });
             res = await Widget.tmdb.get(endpoint, { params: qp });
-            results = res?.results || [];
+            results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
         }
         if (results.length === 0 && options.sort_by === "recent_hot") {
             for (const fallbackDays of [365, 0]) {
@@ -475,7 +489,7 @@ async function fetchEndpoint(endpointType, options) {
                     windowDays: fallbackDays
                 });
                 res = await Widget.tmdb.get(endpoint, { params: qp });
-                results = res?.results || [];
+                results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
                 if (results.length > 0) break;
             }
         }
