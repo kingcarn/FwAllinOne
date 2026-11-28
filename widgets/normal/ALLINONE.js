@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.3",
+    version: "2.0.4",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -17,7 +17,7 @@ var WidgetMetadata = {
             title: "全网聚合筛选",
             functionName: "loadPlatformList",
             type: "video",
-            cacheDuration: 3600,
+            cacheDuration: 300,
             params: [
                 {
                     name: "mediaType",
@@ -186,7 +186,7 @@ const GENRE_ID_MAP = {
     romance:     { movie: "10749", tv: "10749" },
     animation:   { movie: "16", tv: "16" },
     documentary: { movie: "99", tv: "99" },
-    variety:     { movie: null, tv: "10764|10767", tvExclude: "18,16,10765,10766,10759,10763,10768" },
+    variety:     { movie: null, tv: "10764|10767", tvExclude: "18,16,10765,10766,10759,10763,10768,80,37,10762" },
     war:         { movie: "10752", tv: "10768" },
     history:     { movie: "36", tv: "36|10768" },
     family:      { movie: "10751", tv: "10751" },
@@ -460,7 +460,7 @@ const VARIETY_EXCLUDED_GENRE_IDS = new Set(
 function filterByGenreSanity(results, endpointType, genre) {
     if (endpointType !== "tv" || genre !== "variety") return results;
     return results.filter(item => {
-        if (!Array.isArray(item.genre_ids) || item.genre_ids.length === 0) return true;
+        if (!Array.isArray(item.genre_ids) || item.genre_ids.length === 0) return false;
         const hasVarietyTag = item.genre_ids.includes(10764) || item.genre_ids.includes(10767);
         const hasDramaTag = item.genre_ids.some(id => VARIETY_EXCLUDED_GENRE_IDS.has(id));
         return hasVarietyTag && !hasDramaTag;
