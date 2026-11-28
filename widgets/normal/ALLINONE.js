@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "KC's 全球影视专区",
     description: "全网聚合筛选（平台 × 地区 × 题材 × 排序）、TMDB 全球热榜趋势、电影公司/厂牌",
     author: "KingCarn",
-    version: "2.1.0",
+    version: "2.1.1",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -17,7 +17,7 @@ var WidgetMetadata = {
             title: "全网聚合筛选",
             functionName: "loadPlatformList",
             type: "video",
-            cacheDuration: 300,
+            cacheDuration: 900,
             params: [
                 {
                     name: "mediaType",
@@ -134,7 +134,7 @@ var WidgetMetadata = {
             title: "🌐 全球热榜趋势",
             functionName: "loadTrendingList",
             type: "video",
-            cacheDuration: 300,
+            cacheDuration: 900,
             params: [
                 {
                     name: "mediaType",
@@ -164,7 +164,7 @@ var WidgetMetadata = {
             title: "🏛️ 电影公司 / 厂牌",
             functionName: "loadStudioList",
             type: "video",
-            cacheDuration: 300,
+            cacheDuration: 1800,
             params: [
                 {
                     name: "mediaType",
@@ -620,17 +620,34 @@ async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides
         const res = await Widget.tmdb.get(endpoint, { params: qp });
         const raw = res?.results || [];
         const filtered = filterByGenreSanity(raw, endpointType, options.genre);
-        return { qp, raw, filtered, error: null };
+        const totalPages = (typeof res?.total_pages === "number" && res.total_pages >= 0) ? res.total_pages : null;
+        return { qp, raw, filtered, totalPages, error: null };
     } catch (err) {
         const msg = err && err.message ? err.message : String(err);
-        return { qp, raw: [], filtered: [], error: msg };
+        return { qp, raw: [], filtered: [], totalPages: null, error: msg };
     }
 }
 
 const RESOLVED_MODE_CACHE = {};
+const ENDPOINT_MAX_PAGE_CACHE = {};
+const TRENDING_MAX_PAGE_CACHE = {};
+const PAGE_CACHE_TTL_MS = 180000;
+const PAGE_CACHE_MAX_ENTRIES = 60;
+const PAGE_RESULT_CACHE = new Map();
 
 function getModeCacheKey(endpointType, { provider, region, genre, company, sort_by }) {
     return `${endpointType}|${provider}|${region}|${genre}|${company || ""}|${sort_by}`;
+}
+
+function recordMaxPage(cache, cacheKey, page, rawLength, totalPages) {
+    if (totalPages !== null) {
+        cache[cacheKey] = totalPages;
+        return;
+    }
+    if (rawLength === 0) {
+        const prevMax = Math.max(0, page - 1);
+        cache[cacheKey] = cache[cacheKey] !== undefined ? Math.min(cache[cacheKey], prevMax) : prevMax;
+    }
 }
 
 function dedupeById(items) {
@@ -645,17 +662,88 @@ function dedupeById(items) {
     return out;
 }
 
+function clonePublicItems(items) {
+    return items.map(item => ({ ...item }));
+}
+
+function getCachedPageEntry(cacheKey) {
+    const entry = PAGE_RESULT_CACHE.get(cacheKey);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+        PAGE_RESULT_CACHE.delete(cacheKey);
+        return null;
+    }
+    return entry.promise;
+}
+
+function storeCachedPagePromise(cacheKey, rawPromise) {
+    if (PAGE_RESULT_CACHE.size >= PAGE_CACHE_MAX_ENTRIES) {
+        const oldestKey = PAGE_RESULT_CACHE.keys().next().value;
+        if (oldestKey !== undefined) PAGE_RESULT_CACHE.delete(oldestKey);
+    }
+    const guarded = rawPromise.then(payload => {
+        if (!payload || payload.shouldCache === false || (payload.items[0] && payload.items[0].type === "text")) {
+            PAGE_RESULT_CACHE.delete(cacheKey);
+        }
+        return payload;
+    }, err => {
+        PAGE_RESULT_CACHE.delete(cacheKey);
+        throw err;
+    });
+    PAGE_RESULT_CACHE.set(cacheKey, {
+        promise: guarded,
+        expiresAt: Date.now() + PAGE_CACHE_TTL_MS
+    });
+    return guarded;
+}
+
+/** 命中页缓存（或合流在途预加载），并在 page >= 2 且确定仍有下一页时于返回后静默预热 page + 1 */
+async function executeWithPageCache(cacheKey, page, runPage, makeNextKey, runNextPage) {
+    let promise = getCachedPageEntry(cacheKey);
+    if (!promise) {
+        promise = storeCachedPagePromise(cacheKey, runPage());
+    }
+    const payload = await promise;
+    if (page >= 2 && payload.hasMore && payload.items.length > 0 && payload.items[0].type !== "text") {
+        const nextPage = page + 1;
+        const nextKey = makeNextKey(nextPage);
+        Promise.resolve().then(() => {
+            if (!getCachedPageEntry(nextKey)) {
+                storeCachedPagePromise(nextKey, runNextPage(nextPage)).catch(() => {});
+            }
+        });
+    }
+    return clonePublicItems(payload.items);
+}
+
 async function fetchEndpoint(endpointType, options) {
     const platformLabel = PLATFORM_MAP[options.provider]?.name || "全部";
     const endpoint = `/discover/${endpointType}`;
     const cacheKey = getModeCacheKey(endpointType, options);
+
+    // 翻页终点剪枝：若首屏/前页已明确 total_pages（或 0 条终点），直接跳过已耗尽端点，避免拖慢另一端或空等 RTT
+    const knownMaxPage = ENDPOINT_MAX_PAGE_CACHE[cacheKey];
+    if (options.page > 1 && knownMaxPage !== undefined && options.page > knownMaxPage) {
+        return { items: [], trace: `eof(${knownMaxPage})`, hasMore: false };
+    }
 
     const baseOverrides = options.page > 1 && RESOLVED_MODE_CACHE[cacheKey]
         ? { ...RESOLVED_MODE_CACHE[cacheKey] }
         : {};
     let winningOverrides = { ...baseOverrides };
 
-    let attempt = await queryDiscoverStep(endpoint, endpointType, options, baseOverrides);
+    // 剧集「近期热门」首屏将主在更流与新首播流并发发出，省掉一轮串行网络往返
+    const preloadedPremPromise = (
+        options.page === 1 && options.sort_by === "recent_hot" && endpointType === "tv" && !baseOverrides.windowDays
+    )
+        ? queryDiscoverStep(endpoint, endpointType, options, { ...baseOverrides, tvRecentDateMode: "first_air_date" })
+        : null;
+
+    let [attempt, preloadedPremAttempt] = await Promise.all([
+        queryDiscoverStep(endpoint, endpointType, options, baseOverrides),
+        preloadedPremPromise
+    ]);
+    let winningAttempt = attempt;
     let results = attempt.filtered;
     let hasSuccess = !attempt.error;
     let lastError = attempt.error;
@@ -669,22 +757,33 @@ async function fetchEndpoint(endpointType, options) {
     if (shouldRecover && (attempt.qp["vote_count.gte"] || 0) > 0) {
         const ov = { ...baseOverrides, voteFloorOverride: 0 };
         attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
-        if (!attempt.error) hasSuccess = true;
-        else lastError = attempt.error;
+        if (!attempt.error) {
+            hasSuccess = true;
+            winningAttempt = attempt;
+        } else {
+            lastError = attempt.error;
+        }
         results = attempt.filtered;
         if (results.length > 0) winningOverrides = ov;
         trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
     }
     if (options.page === 1 && options.sort_by === "recent_hot" && results.length < RECENT_SPARSE_THRESHOLD) {
-        for (const fallbackDays of [365, 0]) {
-            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: fallbackDays };
-            attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
-            if (!attempt.error) hasSuccess = true;
-            else lastError = attempt.error;
-            trace.push(attempt.error ? `3(d${fallbackDays}):err=${attempt.error}` : `3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${attempt.filtered.length}`);
-            if (attempt.filtered.length > results.length) {
-                results = attempt.filtered;
-                winningOverrides = ov;
+        const fallbackDaysList = [365, 0];
+        const fallbackAttempts = await Promise.all(
+            fallbackDaysList.map(days => queryDiscoverStep(endpoint, endpointType, options, {
+                ...baseOverrides, voteFloorOverride: 0, windowDays: days
+            }))
+        );
+        for (let idx = 0; idx < fallbackDaysList.length; idx++) {
+            const days = fallbackDaysList[idx];
+            const fb = fallbackAttempts[idx];
+            if (!fb.error) hasSuccess = true;
+            else lastError = fb.error;
+            trace.push(fb.error ? `3(d${days}):err=${fb.error}` : `3(d${days}):raw=${fb.raw.length}/ok=${fb.filtered.length}`);
+            if (fb.filtered.length > results.length) {
+                results = fb.filtered;
+                winningOverrides = { ...baseOverrides, voteFloorOverride: 0, windowDays: days };
+                winningAttempt = fb;
             }
             if (results.length >= RECENT_SPARSE_THRESHOLD) break;
         }
@@ -697,16 +796,24 @@ async function fetchEndpoint(endpointType, options) {
         const retryWindows = options.sort_by === "recent_hot" && options.page === 1
             ? [180, 0]
             : [baseOverrides.windowDays];
-        for (const w of retryWindows) {
-            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
-            attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
-            if (!attempt.error) hasSuccess = true;
-            else lastError = attempt.error;
-            results = attempt.filtered;
+        const excludeAttempts = retryWindows.length > 1
+            ? await Promise.all(retryWindows.map(w => queryDiscoverStep(endpoint, endpointType, options, {
+                ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false
+            })))
+            : [await queryDiscoverStep(endpoint, endpointType, options, {
+                ...baseOverrides, voteFloorOverride: 0, windowDays: retryWindows[0], useExcludeGenres: false
+            })];
+        for (let idx = 0; idx < retryWindows.length; idx++) {
+            const w = retryWindows[idx];
+            const ex = excludeAttempts[idx];
+            if (!ex.error) hasSuccess = true;
+            else lastError = ex.error;
             const tag = w === undefined ? "def" : w;
-            trace.push(attempt.error ? `4(noExcl,${tag}):err=${attempt.error}` : `4(noExcl,${tag}):raw=${attempt.raw.length}/ok=${results.length}`);
-            if (results.length > 0) {
-                winningOverrides = ov;
+            trace.push(ex.error ? `4(noExcl,${tag}):err=${ex.error}` : `4(noExcl,${tag}):raw=${ex.raw.length}/ok=${ex.filtered.length}`);
+            if (ex.filtered.length > 0) {
+                results = ex.filtered;
+                winningOverrides = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
+                winningAttempt = ex;
                 break;
             }
         }
@@ -719,21 +826,34 @@ async function fetchEndpoint(endpointType, options) {
     if (options.page === 1 && results.length > 0) {
         RESOLVED_MODE_CACHE[cacheKey] = winningOverrides;
     }
+    if (hasSuccess && !winningAttempt.error) {
+        recordMaxPage(ENDPOINT_MAX_PAGE_CACHE, cacheKey, options.page, winningAttempt.raw.length, winningAttempt.totalPages);
+    }
 
-    // 近期热门首屏剧集双路召回：在更流 (air_date) + 近半年新首播流 (first_air_date)，避免新黑马被老牌多季节目压出首屏
     const effectiveWindow = winningOverrides.windowDays !== undefined
         ? winningOverrides.windowDays
         : RECENT_HOT_WINDOW_DAYS;
     if (options.page === 1 && options.sort_by === "recent_hot" && endpointType === "tv" && effectiveWindow > 0) {
-        const premiereAttempt = await queryDiscoverStep(endpoint, endpointType, options, {
-            ...winningOverrides,
-            tvRecentDateMode: "first_air_date"
-        });
+        const canReusePreload = Boolean(preloadedPremAttempt)
+            && winningOverrides.voteFloorOverride === undefined
+            && winningOverrides.windowDays === undefined
+            && winningOverrides.useExcludeGenres === undefined;
+        const premiereAttempt = canReusePreload
+            ? preloadedPremAttempt
+            : await queryDiscoverStep(endpoint, endpointType, options, {
+                ...winningOverrides,
+                tvRecentDateMode: "first_air_date"
+            });
         if (!premiereAttempt.error && premiereAttempt.filtered.length > 0) {
             results = dedupeById(results.concat(premiereAttempt.filtered));
             trace.push(`prem:raw=${premiereAttempt.raw.length}/ok=${premiereAttempt.filtered.length}`);
         }
     }
+
+    const updatedMaxPage = ENDPOINT_MAX_PAGE_CACHE[cacheKey];
+    const hasMore = updatedMaxPage !== undefined
+        ? options.page < updatedMaxPage
+        : (results.length > 0 && winningAttempt.raw.length > 0);
 
     const tagKey = options.company || options.provider;
     const tagLabel = options.company
@@ -743,7 +863,7 @@ async function fetchEndpoint(endpointType, options) {
     const items = results
         .map(item => buildItem(item, endpointType, tagKey, tagLabel))
         .filter(Boolean);
-    return { items, trace: trace.join(",") };
+    return { items, trace: trace.join(","), hasMore };
 }
 
 function buildUnsupportedMessage(options, debugTrace) {
@@ -760,15 +880,25 @@ function buildUnsupportedMessage(options, debugTrace) {
     return debugTrace ? `${base} [${options.mediaType}/${options.region}/${options.genre}/${options.sort_by} ${debugTrace}]` : base;
 }
 
-/** 获取 TMDB 原生全球趋势榜（日榜/周榜），过滤人物词条 */
+/** 获取 TMDB 原生全球趋势榜（日榜/周榜），过滤人物词条并记录终点页 */
 async function fetchTrendingItems(mediaType, timeWindow, page) {
     const safeType = mediaType === "movie" || mediaType === "tv" ? mediaType : "all";
     const safeWindow = timeWindow === "day" ? "day" : "week";
+    const trendKey = `${safeType}|${safeWindow}`;
+
+    const knownMax = TRENDING_MAX_PAGE_CACHE[trendKey];
+    if (page > 1 && knownMax !== undefined && page > knownMax) {
+        return { items: [], hasMore: false };
+    }
+
     const res = await Widget.tmdb.get(`/trending/${safeType}/${safeWindow}`, {
         params: { language: "zh-CN", page }
     });
     const raw = res?.results || [];
-    return raw
+    const totalPages = (typeof res?.total_pages === "number" && res.total_pages >= 0) ? res.total_pages : null;
+    recordMaxPage(TRENDING_MAX_PAGE_CACHE, trendKey, page, raw.length, totalPages);
+
+    const items = raw
         .filter(item => item && item.media_type !== "person")
         .map(item => {
             const endpointType = safeType === "all"
@@ -777,58 +907,109 @@ async function fetchTrendingItems(mediaType, timeWindow, page) {
             return buildItem(item, endpointType, "all", "全部");
         })
         .filter(Boolean);
+
+    const updatedMax = TRENDING_MAX_PAGE_CACHE[trendKey];
+    const hasMore = updatedMax !== undefined ? page < updatedMax : raw.length > 0;
+    return { items, hasMore };
 }
 
-/** 统一运行 Trending 趋势榜拉取与异常兜底，供模块 1 排序分支与模块 2 共用 */
-async function runTrendingPipeline(mediaType, timeWindow, page, errorLabel) {
+/** 运行单页 Trending 查询（供页缓存与下一页预热共用） */
+async function executeTrendingPage(mediaType, timeWindow, page, errorLabel) {
     try {
-        const items = await fetchTrendingItems(mediaType, timeWindow, page);
+        const { items, hasMore } = await fetchTrendingItems(mediaType, timeWindow, page);
         if (items.length === 0) {
-            return page === 1
-                ? [{ id: "empty", type: "text", title: "暂无全球热榜数据", description: "TMDB 趋势榜暂未返回条目，请稍后刷新。" }]
-                : [];
+            return {
+                items: page === 1
+                    ? [{ id: "empty", type: "text", title: "暂无全球热榜数据", description: "TMDB 趋势榜暂未返回条目，请稍后刷新。" }]
+                    : [],
+                hasMore: false,
+                shouldCache: false
+            };
         }
-        return stripInternalFields(items);
+        return { items: stripInternalFields(items), hasMore, shouldCache: true };
     } catch (error) {
         console.error(`${errorLabel}:`, error);
         const errMsg = error && error.message ? error.message : String(error || "未知错误");
-        return [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }];
+        return {
+            items: [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }],
+            hasMore: false,
+            shouldCache: false
+        };
     }
 }
 
-/** 统一运行 Discover 筛选管线，供「全网聚合筛选」与「电影公司/厂牌」共用 */
-async function runDiscoverPipeline(options, errorLabel) {
+/** 统一运行 Trending 趋势榜拉取，支持内存页缓存及翻页预热 */
+async function runTrendingPipeline(mediaType, timeWindow, page, errorLabel) {
+    const safeType = mediaType === "movie" || mediaType === "tv" ? mediaType : "all";
+    const safeWindow = timeWindow === "day" ? "day" : "week";
+    const makeKey = p => `trend|${safeType}|${safeWindow}|${p}`;
+    return executeWithPageCache(
+        makeKey(page),
+        page,
+        () => executeTrendingPage(safeType, safeWindow, page, errorLabel),
+        makeKey,
+        nextPage => executeTrendingPage(safeType, safeWindow, nextPage, errorLabel)
+    );
+}
+
+/** 运行单页 Discover 筛选管线（供页缓存与下一页预热共用） */
+async function executeDiscoverPage(options, errorLabel) {
     const endpoints = options.mediaType === "all"
         ? ["movie", "tv"].filter(type => canSupportEndpoint(type, options))
         : (canSupportEndpoint(options.mediaType, options) ? [options.mediaType] : []);
 
     if (endpoints.length === 0) {
-        return options.page === 1
-            ? [{ id: "unsupported", type: "text", title: "当前组合暂无数据", description: buildUnsupportedMessage(options) }]
-            : [];
+        return {
+            items: options.page === 1
+                ? [{ id: "unsupported", type: "text", title: "当前组合暂无数据", description: buildUnsupportedMessage(options) }]
+                : [],
+            hasMore: false,
+            shouldCache: false
+        };
     }
 
     try {
         const batches = await Promise.all(endpoints.map(type => fetchEndpoint(type, options)));
         const debugTrace = batches.map(b => b.trace).filter(Boolean).join(" | ");
         let items = batches.reduce((acc, b) => acc.concat(b.items), []);
+        const hasMore = batches.some(b => b.hasMore);
 
         if (items.length === 0) {
-            if (options.page !== 1) return [];
+            if (options.page !== 1) return { items: [], hasMore: false, shouldCache: false };
             const msg = buildUnsupportedMessage(options, debugTrace);
-            return [{ id: "empty", type: "text", title: `无数据 (${options.genre}/${options.sort_by})`, subTitle: debugTrace, description: msg }];
+            return {
+                items: [{ id: "empty", type: "text", title: `无数据 (${options.genre}/${options.sort_by})`, subTitle: debugTrace, description: msg }],
+                hasMore: false,
+                shouldCache: false
+            };
         }
 
         if (endpoints.length > 1 || options.sort_by === "recent_hot") {
             items = mergeAndSortItems(items, options.sort_by);
         }
 
-        return stripInternalFields(items);
+        return { items: stripInternalFields(items), hasMore, shouldCache: true };
     } catch (error) {
         console.error(`${errorLabel}:`, error);
         const errMsg = error && error.message ? error.message : String(error || "未知错误");
-        return [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }];
+        return {
+            items: [{ id: "error", type: "text", title: `异常: ${errMsg}`, subTitle: errMsg, description: `请求失败: ${errMsg}` }],
+            hasMore: false,
+            shouldCache: false
+        };
     }
+}
+
+/** 统一运行 Discover 筛选管线，供「全网聚合筛选」与「电影公司/厂牌」共用，含翻页预热 */
+async function runDiscoverPipeline(options, errorLabel) {
+    const makeKey = p => `disc|${options.mediaType}|${options.provider}|${options.region}|${options.genre}|${options.company || ""}|${options.sort_by}|${p}`;
+    return executeWithPageCache(
+        makeKey(options.page),
+        options.page,
+        () => executeDiscoverPage(options, errorLabel),
+        makeKey,
+        nextPage => executeDiscoverPage({ ...options, page: nextPage }, errorLabel)
+    );
 }
 
 async function loadPlatformList(params = {}) {
