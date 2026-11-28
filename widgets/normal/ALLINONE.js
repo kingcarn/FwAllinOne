@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.4",
+    version: "2.0.5",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -186,7 +186,7 @@ const GENRE_ID_MAP = {
     romance:     { movie: "10749", tv: "10749" },
     animation:   { movie: "16", tv: "16" },
     documentary: { movie: "99", tv: "99" },
-    variety:     { movie: null, tv: "10764|10767", tvExclude: "18,16,10765,10766,10759,10763,10768,80,37,10762" },
+    variety:     { movie: null, tv: "10764|10767", tvExclude: "18,16,10766" },
     war:         { movie: "10752", tv: "10768" },
     history:     { movie: "36", tv: "36|10768" },
     family:      { movie: "10751", tv: "10751" },
@@ -225,6 +225,16 @@ function getDateWindow(daysAgo) {
     return { today: formatDate(now), floor: formatDate(past) };
 }
 
+function extractGenreIds(item) {
+    if (Array.isArray(item?.genre_ids) && item.genre_ids.length > 0) {
+        return item.genre_ids.map(Number).filter(Boolean);
+    }
+    if (Array.isArray(item?.genres) && item.genres.length > 0) {
+        return item.genres.map(g => Number(g?.id ?? g)).filter(Boolean);
+    }
+    return [];
+}
+
 function getGenreText(ids) {
     if (!ids || !Array.isArray(ids)) return "影视";
     const genres = ids.map(id => GENRE_TEXT_MAP[id]).filter(Boolean);
@@ -244,11 +254,12 @@ function buildItem(item, endpointType, platformKey, platformLabel) {
     const voteCount = Number(item.vote_count) || 0;
     const popularity = Number(item.popularity) || 0;
     const scoreText = voteAverage > 0 ? voteAverage.toFixed(1) : "0.0";
-    const genreText = getGenreText(item.genre_ids);
+    const genreIds = extractGenreIds(item);
+    const genreText = getGenreText(genreIds);
 
     let typeTag = isMovie ? "🎬" : "📺";
-    if (item.genre_ids?.includes(16)) typeTag = "🐰";
-    if (item.genre_ids?.includes(10764) || item.genre_ids?.includes(10767)) typeTag = "🎤";
+    if (genreIds.includes(16)) typeTag = "🐰";
+    if (genreIds.includes(10764) || genreIds.includes(10767)) typeTag = "🎤";
 
     const tagLabel = platformKey === "all" ? (year || "综合") : platformLabel;
 
@@ -311,7 +322,7 @@ function canSupportEndpoint(endpointType, { provider, genre }) {
 function buildDiscoverParams(
     endpointType,
     { provider, region, genre, sort_by, page },
-    { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS } = {}
+    { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS, useExcludeGenres = true } = {}
 ) {
     const isMovie = endpointType === "movie";
     const { today } = getDateWindow(0);
@@ -350,7 +361,9 @@ function buildDiscoverParams(
         const genreCfg = GENRE_ID_MAP[genre];
         const genreId = genreCfg[endpointType];
         if (genreId) qp.with_genres = genreId;
-        if (!isMovie && genreCfg.tvExclude) qp.without_genres = genreCfg.tvExclude;
+        if (useExcludeGenres && !isMovie && genreCfg.tvExclude) {
+            qp.without_genres = genreCfg.tvExclude;
+        }
     }
 
     // 4. 排序与时间窗口
@@ -460,47 +473,72 @@ const VARIETY_EXCLUDED_GENRE_IDS = new Set(
 function filterByGenreSanity(results, endpointType, genre) {
     if (endpointType !== "tv" || genre !== "variety") return results;
     return results.filter(item => {
-        if (!Array.isArray(item.genre_ids) || item.genre_ids.length === 0) return false;
-        const hasVarietyTag = item.genre_ids.includes(10764) || item.genre_ids.includes(10767);
-        const hasDramaTag = item.genre_ids.some(id => VARIETY_EXCLUDED_GENRE_IDS.has(id));
+        const ids = extractGenreIds(item);
+        // 若宿主适配器未透传 genre_ids，则信任服务端 with_genres/without_genres 结果不误杀
+        if (ids.length === 0) return true;
+        const hasVarietyTag = ids.includes(10764) || ids.includes(10767);
+        const hasDramaTag = ids.some(id => VARIETY_EXCLUDED_GENRE_IDS.has(id));
         return hasVarietyTag && !hasDramaTag;
     });
+}
+
+async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides) {
+    const qp = buildDiscoverParams(endpointType, options, paramOverrides);
+    const res = await Widget.tmdb.get(endpoint, { params: qp });
+    const raw = res?.results || [];
+    const filtered = filterByGenreSanity(raw, endpointType, options.genre);
+    return { qp, raw, filtered };
 }
 
 async function fetchEndpoint(endpointType, options) {
     const platformLabel = PLATFORM_MAP[options.provider]?.name || "全部";
     const endpoint = `/discover/${endpointType}`;
 
-    let qp = buildDiscoverParams(endpointType, options);
-    let res = await Widget.tmdb.get(endpoint, { params: qp });
-    let results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
+    let attempt = await queryDiscoverStep(endpoint, endpointType, options, {});
+    let results = attempt.filtered;
+    const trace = [`1:raw=${attempt.raw.length}/ok=${results.length}`];
 
-    // 首屏窄条件为空时的逐级兜底：先放宽投票门槛，再对近期热门放宽时间窗口
+    // 首屏窄条件为空时的逐级兜底：放宽投票 -> 放宽时间窗口 -> 取消 without_genres 重试
     if (results.length === 0 && options.page === 1) {
-        if ((qp["vote_count.gte"] || 0) > 0) {
-            qp = buildDiscoverParams(endpointType, options, { voteFloorOverride: 0 });
-            res = await Widget.tmdb.get(endpoint, { params: qp });
-            results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
+        if ((attempt.qp["vote_count.gte"] || 0) > 0) {
+            attempt = await queryDiscoverStep(endpoint, endpointType, options, { voteFloorOverride: 0 });
+            results = attempt.filtered;
+            trace.push(`2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
         }
         if (results.length === 0 && options.sort_by === "recent_hot") {
             for (const fallbackDays of [365, 0]) {
-                qp = buildDiscoverParams(endpointType, options, {
+                attempt = await queryDiscoverStep(endpoint, endpointType, options, {
                     voteFloorOverride: 0,
                     windowDays: fallbackDays
                 });
-                res = await Widget.tmdb.get(endpoint, { params: qp });
-                results = filterByGenreSanity(res?.results || [], endpointType, options.genre);
+                results = attempt.filtered;
+                trace.push(`3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${results.length}`);
+                if (results.length > 0) break;
+            }
+        }
+        if (results.length === 0 && endpointType === "tv" && GENRE_ID_MAP[options.genre]?.tvExclude) {
+            const retryWindows = options.sort_by === "recent_hot" ? [180, 0] : [undefined];
+            for (const w of retryWindows) {
+                attempt = await queryDiscoverStep(endpoint, endpointType, options, {
+                    voteFloorOverride: 0,
+                    windowDays: w,
+                    useExcludeGenres: false
+                });
+                results = attempt.filtered;
+                trace.push(`4(noExcl,${w === undefined ? "def" : w}):raw=${attempt.raw.length}/ok=${results.length}`);
                 if (results.length > 0) break;
             }
         }
     }
 
-    return results
+    const items = results
         .map(item => buildItem(item, endpointType, options.provider, platformLabel))
         .filter(Boolean);
+    items._debugTrace = trace.join(",");
+    return items;
 }
 
-function buildUnsupportedMessage(options) {
+function buildUnsupportedMessage(options, debugTrace) {
     const platformName = PLATFORM_MAP[options.provider]?.name || options.provider;
     if (options.mediaType === "movie" && options.genre === "variety") {
         return "「综艺/真人秀」仅适用于剧集，请将影视类型切换为「剧集」或「全部」。";
@@ -508,7 +546,8 @@ function buildUnsupportedMessage(options) {
     if (options.mediaType === "movie" && options.provider !== "all" && !PLATFORM_MAP[options.provider]?.provider) {
         return `[${platformName}] 在 TMDB 仅提供剧集/电视网片单，请将影视类型切换为「剧集」或「全部」。`;
     }
-    return `在当前筛选条件下（${platformName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
+    const base = `在当前筛选条件下（${platformName}）暂无匹配的影视记录，请尝试放宽筛选条件。`;
+    return debugTrace ? `${base}\n[${options.mediaType}/${options.region}/${options.genre}/${options.sort_by} ${debugTrace}]` : base;
 }
 
 async function loadPlatformList(params = {}) {
@@ -533,11 +572,12 @@ async function loadPlatformList(params = {}) {
 
     try {
         const batches = await Promise.all(endpoints.map(type => fetchEndpoint(type, options)));
+        const debugTrace = batches.map(b => b._debugTrace).filter(Boolean).join(" | ");
         let items = batches.flat();
 
         if (items.length === 0) {
             return options.page === 1
-                ? [{ id: "empty", type: "text", title: "无数据", description: buildUnsupportedMessage(options) }]
+                ? [{ id: "empty", type: "text", title: "无数据", description: buildUnsupportedMessage(options, debugTrace) }]
                 : [];
         }
 
