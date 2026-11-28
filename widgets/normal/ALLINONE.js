@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.1",
+    version: "2.0.2",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -285,10 +285,12 @@ function resolveVoteFloor(sortBy, { provider, region, genre }) {
     }
     if (sortBy === "recent_hot") {
         if (isGlobal) return 10;
+        if (isAsianOrNarrow && (genre === "variety" || ASIAN_CHANNELS.has(provider))) return 0;
         return isAsianOrNarrow ? 1 : 3;
     }
     if (sortBy === "popularity") {
         if (isGlobal) return 5;
+        if (isAsianOrNarrow && (genre === "variety" || ASIAN_CHANNELS.has(provider))) return 0;
         return isAsianOrNarrow ? 1 : 2;
     }
     // time_desc / time_asc 仅过滤完全无票的无效占位条目
@@ -308,18 +310,23 @@ function canSupportEndpoint(endpointType, { provider, genre }) {
     return true;
 }
 
-function buildDiscoverParams(endpointType, { provider, region, genre, sort_by, page }, voteFloorOverride) {
+function buildDiscoverParams(
+    endpointType,
+    { provider, region, genre, sort_by, page },
+    { voteFloorOverride, windowDays = RECENT_HOT_WINDOW_DAYS } = {}
+) {
     const isMovie = endpointType === "movie";
-    const { today, floor } = getDateWindow(RECENT_HOT_WINDOW_DAYS);
+    const { today } = getDateWindow(0);
     const dateKey = isMovie ? "primary_release_date" : "first_air_date";
 
     const qp = {
         language: "zh-CN",
         page: page,
-        include_adult: false,
-        include_video: false
+        include_adult: false
     };
-    if (!isMovie) {
+    if (isMovie) {
+        qp.include_video = false;
+    } else {
         qp.include_null_first_air_dates = false;
     }
 
@@ -359,8 +366,20 @@ function buildDiscoverParams(endpointType, { provider, region, genre, sort_by, p
         qp.sort_by = "popularity.desc";
     } else if (sort_by === "recent_hot") {
         qp.sort_by = "popularity.desc";
-        qp[`${dateKey}.gte`] = floor;
-        qp[`${dateKey}.lte`] = today;
+        if (windowDays && windowDays > 0) {
+            const { floor } = getDateWindow(windowDays);
+            if (isMovie) {
+                qp["primary_release_date.gte"] = floor;
+                qp["primary_release_date.lte"] = today;
+            } else {
+                // 剧集/综艺多为多季连续更新，用 air_date 卡最近有更新播出的剧集，避免漏掉老牌续播节目
+                qp["air_date.gte"] = floor;
+                qp["air_date.lte"] = today;
+                qp["first_air_date.lte"] = today;
+            }
+        } else {
+            qp[`${dateKey}.lte`] = today;
+        }
     } else if (sort_by === "rating") {
         qp.sort_by = "vote_average.desc";
         qp[`${dateKey}.lte`] = today;
@@ -442,11 +461,24 @@ async function fetchEndpoint(endpointType, options) {
     let res = await Widget.tmdb.get(endpoint, { params: qp });
     let results = res?.results || [];
 
-    // 窄条件首屏为空时放宽投票门槛兜底一次
-    if (results.length === 0 && options.page === 1 && (qp["vote_count.gte"] || 0) > 0) {
-        qp = buildDiscoverParams(endpointType, options, 0);
-        res = await Widget.tmdb.get(endpoint, { params: qp });
-        results = res?.results || [];
+    // 首屏窄条件为空时的逐级兜底：先放宽投票门槛，再对近期热门放宽时间窗口
+    if (results.length === 0 && options.page === 1) {
+        if ((qp["vote_count.gte"] || 0) > 0) {
+            qp = buildDiscoverParams(endpointType, options, { voteFloorOverride: 0 });
+            res = await Widget.tmdb.get(endpoint, { params: qp });
+            results = res?.results || [];
+        }
+        if (results.length === 0 && options.sort_by === "recent_hot") {
+            for (const fallbackDays of [365, 0]) {
+                qp = buildDiscoverParams(endpointType, options, {
+                    voteFloorOverride: 0,
+                    windowDays: fallbackDays
+                });
+                res = await Widget.tmdb.get(endpoint, { params: qp });
+                results = res?.results || [];
+                if (results.length > 0) break;
+            }
+        }
     }
 
     return results
