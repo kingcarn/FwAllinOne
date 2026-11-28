@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "全球影视平台ALL IN ONE(From Makkapaka)",
     description: "全网聚合筛选：自由组合影视类型、平台/频道、地区、题材与多维度排序",
     author: "KingCarn",
-    version: "2.0.7",
+    version: "2.0.8",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -286,10 +286,11 @@ function buildItem(item, endpointType, platformKey, platformLabel) {
 
 function resolveVoteFloor(sortBy, { provider, region, genre }) {
     const isGlobal = provider === "all" && region === "all" && genre === "all";
-    const isAsianOrVariety = genre === "variety"
+    const isLowVote = genre === "variety"
+        || genre === "documentary"
         || ASIAN_CHANNELS.has(provider)
         || ASIAN_REGIONS.has(region);
-    const isNarrow = isAsianOrVariety || (provider !== "all" && region !== "all");
+    const isNarrow = isLowVote || (provider !== "all" && region !== "all");
 
     if (sortBy === "rating") {
         if (isGlobal) return 50;
@@ -297,16 +298,16 @@ function resolveVoteFloor(sortBy, { provider, region, genre }) {
     }
     if (sortBy === "recent_hot") {
         if (isGlobal) return 10;
-        // 亚洲/国内新片新综在 TMDB 普遍缺评分人数，放开 vote_count 下限避免漏掉新热播节目
-        if (isAsianOrVariety) return 0;
+        // 亚洲/国内新片新综及纪录片在 TMDB 普遍缺评分人数，放开 vote_count 下限避免漏掉热播/近期条目
+        if (isLowVote) return 0;
         return isNarrow ? 1 : 3;
     }
     if (sortBy === "popularity") {
         if (isGlobal) return 5;
-        if (isAsianOrVariety) return 0;
+        if (isLowVote) return 0;
         return isNarrow ? 1 : 2;
     }
-    if (sortBy === "time_desc" && (genre === "variety" || ASIAN_CHANNELS.has(provider))) {
+    if (sortBy === "time_desc" && isLowVote) {
         return 0;
     }
     // time_desc / time_asc 默认仅过滤完全无票的无效占位条目
@@ -543,48 +544,51 @@ async function fetchEndpoint(endpointType, options) {
         attempt.error ? `1:err=${attempt.error}` : `1:raw=${attempt.raw.length}/ok=${results.length}`
     ];
 
+    const RECENT_SPARSE_THRESHOLD = 15;
     // 首屏无结果，或翻页时请求本身异常（如 without_genres 不被适配器支持）则触发降级恢复
     const shouldRecover = (results.length === 0 && options.page === 1) || (attempt.error && options.page > 1);
-    if (shouldRecover) {
-        if ((attempt.qp["vote_count.gte"] || 0) > 0) {
-            const ov = { ...baseOverrides, voteFloorOverride: 0 };
+    if (shouldRecover && (attempt.qp["vote_count.gte"] || 0) > 0) {
+        const ov = { ...baseOverrides, voteFloorOverride: 0 };
+        attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
+        if (!attempt.error) hasSuccess = true;
+        else lastError = attempt.error;
+        results = attempt.filtered;
+        if (results.length > 0) winningOverrides = ov;
+        trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
+    }
+    if (options.page === 1 && options.sort_by === "recent_hot" && results.length < RECENT_SPARSE_THRESHOLD) {
+        for (const fallbackDays of [365, 0]) {
+            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: fallbackDays };
+            attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
+            if (!attempt.error) hasSuccess = true;
+            else lastError = attempt.error;
+            trace.push(attempt.error ? `3(d${fallbackDays}):err=${attempt.error}` : `3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${attempt.filtered.length}`);
+            if (attempt.filtered.length > results.length) {
+                results = attempt.filtered;
+                winningOverrides = ov;
+            }
+            if (results.length >= RECENT_SPARSE_THRESHOLD) break;
+        }
+    }
+    const needExcludeFallback = (results.length === 0 && (shouldRecover || (options.page === 1 && attempt.error)))
+        && endpointType === "tv"
+        && GENRE_ID_MAP[options.genre]?.tvExclude
+        && baseOverrides.useExcludeGenres !== false;
+    if (needExcludeFallback) {
+        const retryWindows = options.sort_by === "recent_hot" && options.page === 1
+            ? [180, 0]
+            : [baseOverrides.windowDays];
+        for (const w of retryWindows) {
+            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
             attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
             if (!attempt.error) hasSuccess = true;
             else lastError = attempt.error;
             results = attempt.filtered;
-            if (results.length > 0) winningOverrides = ov;
-            trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
-        }
-        if (results.length === 0 && options.sort_by === "recent_hot" && options.page === 1) {
-            for (const fallbackDays of [365, 0]) {
-                const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: fallbackDays };
-                attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
-                if (!attempt.error) hasSuccess = true;
-                else lastError = attempt.error;
-                results = attempt.filtered;
-                trace.push(attempt.error ? `3(d${fallbackDays}):err=${attempt.error}` : `3(d${fallbackDays}):raw=${attempt.raw.length}/ok=${results.length}`);
-                if (results.length > 0) {
-                    winningOverrides = ov;
-                    break;
-                }
-            }
-        }
-        if (results.length === 0 && endpointType === "tv" && GENRE_ID_MAP[options.genre]?.tvExclude && baseOverrides.useExcludeGenres !== false) {
-            const retryWindows = options.sort_by === "recent_hot" && options.page === 1
-                ? [180, 0]
-                : [baseOverrides.windowDays];
-            for (const w of retryWindows) {
-                const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
-                attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
-                if (!attempt.error) hasSuccess = true;
-                else lastError = attempt.error;
-                results = attempt.filtered;
-                const tag = w === undefined ? "def" : w;
-                trace.push(attempt.error ? `4(noExcl,${tag}):err=${attempt.error}` : `4(noExcl,${tag}):raw=${attempt.raw.length}/ok=${results.length}`);
-                if (results.length > 0) {
-                    winningOverrides = ov;
-                    break;
-                }
+            const tag = w === undefined ? "def" : w;
+            trace.push(attempt.error ? `4(noExcl,${tag}):err=${attempt.error}` : `4(noExcl,${tag}):raw=${attempt.raw.length}/ok=${results.length}`);
+            if (results.length > 0) {
+                winningOverrides = ov;
+                break;
             }
         }
     }
