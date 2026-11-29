@@ -9,7 +9,7 @@ var WidgetMetadata = {
     title: "KC's 全球影视专区",
     description: "全网聚合筛选（平台 × 地区 × 题材 × 排序）、TMDB 全球热榜趋势、电影公司/厂牌",
     author: "KingCarn",
-    version: "2.1.1",
+    version: "2.1.2",
     requiredVersion: "0.0.1",
     site: "NA",
     modules: [
@@ -614,10 +614,109 @@ function filterByGenreSanity(results, endpointType, genre) {
     });
 }
 
+const TMDB_MAX_CONCURRENT = 6;
+const TMDB_RAW_CACHE_TTL_MS = 120000;
+const TMDB_RAW_CACHE_MAX_ENTRIES = 100;
+const TMDB_RAW_CACHE = new Map();
+const TMDB_INFLIGHT = new Map();
+const TMDB_HIGH_QUEUE = [];
+const TMDB_LOW_QUEUE = [];
+let tmdbActiveCount = 0;
+
+function waitMs(ms) {
+    if (ms > 0 && typeof setTimeout === "function") {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+    return Promise.resolve();
+}
+
+function buildTmdbRawKey(endpoint, params) {
+    const qp = params || {};
+    const query = Object.keys(qp)
+        .filter(k => qp[k] !== undefined && qp[k] !== null)
+        .sort()
+        .map(k => `${k}=${qp[k]}`)
+        .join("&");
+    return `${endpoint}?${query}`;
+}
+
+function acquireTmdbSlot(priority) {
+    if (tmdbActiveCount < TMDB_MAX_CONCURRENT) {
+        tmdbActiveCount += 1;
+        return Promise.resolve();
+    }
+    return new Promise(resolve => {
+        if (priority === "low") TMDB_LOW_QUEUE.push(resolve);
+        else TMDB_HIGH_QUEUE.push(resolve);
+    });
+}
+
+function releaseTmdbSlot() {
+    const next = TMDB_HIGH_QUEUE.shift() || TMDB_LOW_QUEUE.shift();
+    if (next) {
+        next();
+        return;
+    }
+    tmdbActiveCount = Math.max(0, tmdbActiveCount - 1);
+}
+
+/**
+ * 统一托管所有 TMDB 请求：全局限流(最多 6 并发，前台优先于预加载)、同参在途合并、
+ * 短时原文缓存、以及短暂服务端异常退避重试，避免首页多行并发触发 TMDB 限流报错。
+ */
+function tmdbGetQueued(endpoint, qp, priority = "high") {
+    const rawKey = buildTmdbRawKey(endpoint, qp);
+    const cached = TMDB_RAW_CACHE.get(rawKey);
+    if (cached && Date.now() <= cached.expiresAt) {
+        return Promise.resolve(cached.data);
+    }
+    if (cached) TMDB_RAW_CACHE.delete(rawKey);
+
+    const inflight = TMDB_INFLIGHT.get(rawKey);
+    if (inflight) return inflight;
+
+    const maxAttempts = priority === "low" ? 1 : 3;
+    const task = (async () => {
+        let lastError = null;
+        for (let attemptIdx = 0; attemptIdx < maxAttempts; attemptIdx++) {
+            await acquireTmdbSlot(priority);
+            try {
+                const res = await Widget.tmdb.get(endpoint, { params: qp });
+                if (res && typeof res === "object") {
+                    if (TMDB_RAW_CACHE.size >= TMDB_RAW_CACHE_MAX_ENTRIES) {
+                        const oldest = TMDB_RAW_CACHE.keys().next().value;
+                        if (oldest !== undefined) TMDB_RAW_CACHE.delete(oldest);
+                    }
+                    TMDB_RAW_CACHE.set(rawKey, {
+                        data: res,
+                        expiresAt: Date.now() + TMDB_RAW_CACHE_TTL_MS
+                    });
+                }
+                return res;
+            } catch (err) {
+                lastError = err;
+            } finally {
+                releaseTmdbSlot();
+            }
+            if (attemptIdx < maxAttempts - 1) {
+                await waitMs(attemptIdx === 0 ? 250 : 600);
+            }
+        }
+        throw lastError;
+    })();
+
+    const guarded = task.finally(() => {
+        TMDB_INFLIGHT.delete(rawKey);
+    });
+    TMDB_INFLIGHT.set(rawKey, guarded);
+    return guarded;
+}
+
 async function queryDiscoverStep(endpoint, endpointType, options, paramOverrides) {
     const qp = buildDiscoverParams(endpointType, options, paramOverrides);
+    const priority = options._priority || "high";
     try {
-        const res = await Widget.tmdb.get(endpoint, { params: qp });
+        const res = await tmdbGetQueued(endpoint, qp, priority);
         const raw = res?.results || [];
         const filtered = filterByGenreSanity(raw, endpointType, options.genre);
         const totalPages = (typeof res?.total_pages === "number" && res.total_pages >= 0) ? res.total_pages : null;
@@ -752,9 +851,8 @@ async function fetchEndpoint(endpointType, options) {
     ];
 
     const RECENT_SPARSE_THRESHOLD = 15;
-    // 首屏无结果，或翻页时请求本身异常（如 without_genres 不被适配器支持）则触发降级恢复
-    const shouldRecover = (results.length === 0 && options.page === 1) || (attempt.error && options.page > 1);
-    if (shouldRecover && (attempt.qp["vote_count.gte"] || 0) > 0) {
+    // 仅当服务端正常返回但无数据时才降级放宽门槛，避免服务端限流/异常时加倍重发扩窗请求导致雪崩
+    if (!attempt.error && results.length === 0 && options.page === 1 && (attempt.qp["vote_count.gte"] || 0) > 0) {
         const ov = { ...baseOverrides, voteFloorOverride: 0 };
         attempt = await queryDiscoverStep(endpoint, endpointType, options, ov);
         if (!attempt.error) {
@@ -767,55 +865,44 @@ async function fetchEndpoint(endpointType, options) {
         if (results.length > 0) winningOverrides = ov;
         trace.push(attempt.error ? `2:err=${attempt.error}` : `2(v0):raw=${attempt.raw.length}/ok=${results.length}`);
     }
-    if (options.page === 1 && options.sort_by === "recent_hot" && results.length < RECENT_SPARSE_THRESHOLD) {
-        const fallbackDaysList = [365, 0];
-        const fallbackAttempts = await Promise.all(
-            fallbackDaysList.map(days => queryDiscoverStep(endpoint, endpointType, options, {
-                ...baseOverrides, voteFloorOverride: 0, windowDays: days
-            }))
-        );
-        for (let idx = 0; idx < fallbackDaysList.length; idx++) {
-            const days = fallbackDaysList[idx];
-            const fb = fallbackAttempts[idx];
+    if (!attempt.error && options.page === 1 && options.sort_by === "recent_hot" && results.length < RECENT_SPARSE_THRESHOLD) {
+        for (const days of [365, 0]) {
+            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: days };
+            const fb = await queryDiscoverStep(endpoint, endpointType, options, ov);
             if (!fb.error) hasSuccess = true;
             else lastError = fb.error;
             trace.push(fb.error ? `3(d${days}):err=${fb.error}` : `3(d${days}):raw=${fb.raw.length}/ok=${fb.filtered.length}`);
             if (fb.filtered.length > results.length) {
                 results = fb.filtered;
-                winningOverrides = { ...baseOverrides, voteFloorOverride: 0, windowDays: days };
+                winningOverrides = ov;
                 winningAttempt = fb;
             }
-            if (results.length >= RECENT_SPARSE_THRESHOLD) break;
+            if (fb.error || results.length >= RECENT_SPARSE_THRESHOLD) break;
         }
     }
-    const needExcludeFallback = (results.length === 0 && (shouldRecover || (options.page === 1 && attempt.error)))
+    const needExcludeFallback = results.length === 0
         && endpointType === "tv"
         && GENRE_ID_MAP[options.genre]?.tvExclude
-        && baseOverrides.useExcludeGenres !== false;
+        && baseOverrides.useExcludeGenres !== false
+        && ((!attempt.error && options.page === 1) || (Boolean(attempt.error) && Boolean(attempt.qp.without_genres)));
     if (needExcludeFallback) {
-        const retryWindows = options.sort_by === "recent_hot" && options.page === 1
+        const retryWindows = (!attempt.error && options.sort_by === "recent_hot" && options.page === 1)
             ? [180, 0]
             : [baseOverrides.windowDays];
-        const excludeAttempts = retryWindows.length > 1
-            ? await Promise.all(retryWindows.map(w => queryDiscoverStep(endpoint, endpointType, options, {
-                ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false
-            })))
-            : [await queryDiscoverStep(endpoint, endpointType, options, {
-                ...baseOverrides, voteFloorOverride: 0, windowDays: retryWindows[0], useExcludeGenres: false
-            })];
-        for (let idx = 0; idx < retryWindows.length; idx++) {
-            const w = retryWindows[idx];
-            const ex = excludeAttempts[idx];
+        for (const w of retryWindows) {
+            const ov = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
+            const ex = await queryDiscoverStep(endpoint, endpointType, options, ov);
             if (!ex.error) hasSuccess = true;
             else lastError = ex.error;
             const tag = w === undefined ? "def" : w;
             trace.push(ex.error ? `4(noExcl,${tag}):err=${ex.error}` : `4(noExcl,${tag}):raw=${ex.raw.length}/ok=${ex.filtered.length}`);
             if (ex.filtered.length > 0) {
                 results = ex.filtered;
-                winningOverrides = { ...baseOverrides, voteFloorOverride: 0, windowDays: w, useExcludeGenres: false };
+                winningOverrides = ov;
                 winningAttempt = ex;
                 break;
             }
+            if (ex.error) break;
         }
     }
 
@@ -881,7 +968,7 @@ function buildUnsupportedMessage(options, debugTrace) {
 }
 
 /** 获取 TMDB 原生全球趋势榜（日榜/周榜），过滤人物词条并记录终点页 */
-async function fetchTrendingItems(mediaType, timeWindow, page) {
+async function fetchTrendingItems(mediaType, timeWindow, page, priority = "high") {
     const safeType = mediaType === "movie" || mediaType === "tv" ? mediaType : "all";
     const safeWindow = timeWindow === "day" ? "day" : "week";
     const trendKey = `${safeType}|${safeWindow}`;
@@ -891,9 +978,7 @@ async function fetchTrendingItems(mediaType, timeWindow, page) {
         return { items: [], hasMore: false };
     }
 
-    const res = await Widget.tmdb.get(`/trending/${safeType}/${safeWindow}`, {
-        params: { language: "zh-CN", page }
-    });
+    const res = await tmdbGetQueued(`/trending/${safeType}/${safeWindow}`, { language: "zh-CN", page }, priority);
     const raw = res?.results || [];
     const totalPages = (typeof res?.total_pages === "number" && res.total_pages >= 0) ? res.total_pages : null;
     recordMaxPage(TRENDING_MAX_PAGE_CACHE, trendKey, page, raw.length, totalPages);
@@ -914,9 +999,9 @@ async function fetchTrendingItems(mediaType, timeWindow, page) {
 }
 
 /** 运行单页 Trending 查询（供页缓存与下一页预热共用） */
-async function executeTrendingPage(mediaType, timeWindow, page, errorLabel) {
+async function executeTrendingPage(mediaType, timeWindow, page, errorLabel, priority = "high") {
     try {
-        const { items, hasMore } = await fetchTrendingItems(mediaType, timeWindow, page);
+        const { items, hasMore } = await fetchTrendingItems(mediaType, timeWindow, page, priority);
         if (items.length === 0) {
             return {
                 items: page === 1
@@ -946,9 +1031,9 @@ async function runTrendingPipeline(mediaType, timeWindow, page, errorLabel) {
     return executeWithPageCache(
         makeKey(page),
         page,
-        () => executeTrendingPage(safeType, safeWindow, page, errorLabel),
+        () => executeTrendingPage(safeType, safeWindow, page, errorLabel, "high"),
         makeKey,
-        nextPage => executeTrendingPage(safeType, safeWindow, nextPage, errorLabel)
+        nextPage => executeTrendingPage(safeType, safeWindow, nextPage, errorLabel, "low")
     );
 }
 
@@ -969,12 +1054,26 @@ async function executeDiscoverPage(options, errorLabel) {
     }
 
     try {
-        const batches = await Promise.all(endpoints.map(type => fetchEndpoint(type, options)));
-        const debugTrace = batches.map(b => b.trace).filter(Boolean).join(" | ");
-        let items = batches.reduce((acc, b) => acc.concat(b.items), []);
-        const hasMore = batches.some(b => b.hasMore);
+        // 影+剧双端并发时允许部分降级：若一端失败而另一端已有结果，仍正常返回成功端数据，避免整行变成错误提示
+        const outcomes = await Promise.all(
+            endpoints.map(type => fetchEndpoint(type, options).then(
+                res => ({ ok: true, res }),
+                err => ({ ok: false, error: err })
+            ))
+        );
+        const succeeded = outcomes.filter(o => o.ok).map(o => o.res);
+        const failed = outcomes.filter(o => !o.ok).map(o => o.error);
+
+        if (succeeded.length === 0) {
+            throw failed[0];
+        }
+
+        const debugTrace = succeeded.map(b => b.trace).filter(Boolean).join(" | ");
+        let items = succeeded.reduce((acc, b) => acc.concat(b.items), []);
+        const hasMore = succeeded.some(b => b.hasMore);
 
         if (items.length === 0) {
+            if (failed.length > 0) throw failed[0];
             if (options.page !== 1) return { items: [], hasMore: false, shouldCache: false };
             const msg = buildUnsupportedMessage(options, debugTrace);
             return {
@@ -988,7 +1087,7 @@ async function executeDiscoverPage(options, errorLabel) {
             items = mergeAndSortItems(items, options.sort_by);
         }
 
-        return { items: stripInternalFields(items), hasMore, shouldCache: true };
+        return { items: stripInternalFields(items), hasMore, shouldCache: failed.length === 0 };
     } catch (error) {
         console.error(`${errorLabel}:`, error);
         const errMsg = error && error.message ? error.message : String(error || "未知错误");
@@ -1006,9 +1105,9 @@ async function runDiscoverPipeline(options, errorLabel) {
     return executeWithPageCache(
         makeKey(options.page),
         options.page,
-        () => executeDiscoverPage(options, errorLabel),
+        () => executeDiscoverPage({ ...options, _priority: "high" }, errorLabel),
         makeKey,
-        nextPage => executeDiscoverPage({ ...options, page: nextPage }, errorLabel)
+        nextPage => executeDiscoverPage({ ...options, page: nextPage, _priority: "low" }, errorLabel)
     );
 }
 
