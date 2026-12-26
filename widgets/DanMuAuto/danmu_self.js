@@ -1,7 +1,7 @@
 var WidgetMetadata = {
   "id": "rex.danmu.makka.self",
   "title": "自用弹幕",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "requiredVersion": "0.0.2",
   "description": "自带腾讯、爱奇艺、优酷、芒果、巴哈五个直连弹幕源，无需填写弹幕 API；支持台湾繁简转换、颜色比例、弹幕屏蔽词、搜索结果屏蔽、数量上限；可选填写额外补充 API 获取内置源之外平台的弹幕。",
   "author": "𝙈𝙖𝙠𝙠𝙖𝙋𝙖𝙠𝙠𝙖",
@@ -7218,7 +7218,7 @@ var BahamutSource = (_p = class extends BaseSource {
     }));
   }
 }, __name(_p, "BahamutSource"), _p);
-var BUILTIN_EPISODE_PREFIX = "REXDIRECT_BUILTIN_EPISODE__", CUSTOM_ANIME_PREFIX = "REXDIRECT_CUSTOM_ANIME__", CUSTOM_EPISODE_PREFIX = "REXDIRECT_CUSTOM_EPISODE__", META_CACHE_KEY = "rex_direct_meta_v1", MAX_META_ENTRIES = 80, SEARCH_CACHE_KEY = "rex_direct_search_source_cache_v2", DETAIL_CACHE_KEY = "rex_direct_detail_cache_v1", DIR_CACHE_KEY = "rex_direct_dir_cache_v1", SEARCH_CACHE_TTL_MS = 1800 * 1e3, DETAIL_CACHE_TTL_MS = 360 * 60 * 1e3, DIR_CACHE_TTL_MS = 360 * 60 * 1e3, MAX_SEARCH_CACHE = 120, MAX_DETAIL_CACHE = 50, MAX_DIR_CACHE = 24;
+var BUILTIN_EPISODE_PREFIX = "REXDIRECT_BUILTIN_EPISODE__", CUSTOM_ANIME_PREFIX = "REXDIRECT_CUSTOM_ANIME__", CUSTOM_EPISODE_PREFIX = "REXDIRECT_CUSTOM_EPISODE__", META_CACHE_KEY = "rex_direct_meta_v1", MAX_META_ENTRIES = 80, SEARCH_CACHE_KEY = "rex_direct_search_source_cache_v3", DETAIL_CACHE_KEY = "rex_direct_detail_cache_v3", DIR_CACHE_KEY = "rex_direct_dir_cache_v1", SEARCH_CACHE_TTL_MS = 1800 * 1e3, DETAIL_CACHE_TTL_MS = 360 * 60 * 1e3, DIR_CACHE_TTL_MS = 360 * 60 * 1e3, MAX_SEARCH_CACHE = 120, MAX_DETAIL_CACHE = 50, MAX_DIR_CACHE = 24;
 var MEM_TTL_CACHES = /* @__PURE__ */ new Map(), MEM_META_MAP = null, COLOR_PALETTE = [
   16711680,
   16776960,
@@ -7694,19 +7694,48 @@ function getRawYear(raw) {
   return typeof value == "number" && Number.isFinite(value) && value > 1900 ? value : "";
 }
 __name(getRawYear, "getRawYear");
-function isRawRelevant(sourceKey, raw, keyword) {
-  let query = normalizeMatchText(keyword);
+function stripSeasonSuffixForSearch(text) {
+  let raw = String(text || "").trim();
+  return raw.replace(/\s*(?:第\s*[0-9一二三四五六七八九十百千万]+\s*[季期部]|S(?:eason)?\s*\d+|Season\s*\d+|Part\s*\d+)\s*$/i, "").trim() || raw;
+}
+__name(stripSeasonSuffixForSearch, "stripSeasonSuffixForSearch");
+function buildSearchQueryMeta(keyword, seasonHint) {
+  let raw = String(keyword || "").trim(), explicitSeason = getExplicitSeasonNumber(raw), hintedSeason = Number.parseInt(String(seasonHint == null ? "" : seasonHint), 10);
+  let season = Number.isFinite(hintedSeason) && hintedSeason > 0 ? hintedSeason : explicitSeason !== null ? explicitSeason : null, baseText = stripSeasonSuffixForSearch(raw), parsed = extractSeasonNumberFromAnimeTitle(raw);
+  if (parsed && parsed.season !== null && parsed.season !== void 0 && parsed.baseTitle) {
+    season === null && (season = parsed.season);
+    parsed.season === season && normalizeMatchText(parsed.baseTitle) && (baseText = parsed.baseTitle);
+  }
+  return { baseNorm: normalizeMatchText(baseText) || normalizeMatchText(raw), season: season === null || season === void 0 ? null : season };
+}
+__name(buildSearchQueryMeta, "buildSearchQueryMeta");
+function getTitleSeasonMeta(title) {
+  let raw = String(title || "").trim(), parsed = extractSeasonNumberFromAnimeTitle(raw), base = parsed && parsed.baseTitle ? normalizeMatchText(parsed.baseTitle) : "";
+  return base ? { baseNorm: base, season: parsed.season === void 0 ? null : parsed.season } : { baseNorm: normalizeMatchText(raw), season: null };
+}
+__name(getTitleSeasonMeta, "getTitleSeasonMeta");
+function isRawRelevant(sourceKey, raw, keyword, queryInfo) {
+  let info = queryInfo || buildSearchQueryMeta(keyword), query = info.baseNorm;
   if (!query) return false;
   let titles = [getRawTitle(sourceKey, raw)];
   return Array.isArray(raw && raw.aliases) && titles.push(...raw.aliases), raw && raw._displayTitle && titles.push(raw._displayTitle), titles.some((title) => {
-    let normalized = normalizeMatchText(title);
-    return normalized ? normalized.includes(query) || query.length >= 2 && query.includes(normalized) : false;
+    let candidate = getTitleSeasonMeta(title).baseNorm;
+    return candidate ? candidate.includes(query) || query.length >= 2 && query.includes(candidate) : false;
   });
 }
 __name(isRawRelevant, "isRawRelevant");
-function scoreSearchTitle(title, keyword) {
-  let t = normalizeMatchText(title), q = normalizeMatchText(keyword);
-  return !t || !q ? 0 : t === q ? 3 : t.startsWith(q) ? 2 : t.includes(q) ? 1 : 0;
+function scoreSearchTitle(title, keyword, queryInfo) {
+  let info = queryInfo || buildSearchQueryMeta(keyword), candidate = getTitleSeasonMeta(title), t = candidate.baseNorm, q = info.baseNorm;
+  if (!t || !q) return 0;
+  let score = t === q ? 30 : t.startsWith(q) ? 20 : t.includes(q) || q.includes(t) ? 10 : 0;
+  if (!score) return 0;
+  if (info.season !== null && info.season !== void 0) {
+    let candidateSeason = candidate.season === null || candidate.season === void 0 ? 1 : candidate.season;
+    score += candidateSeason === info.season ? 8 : -3;
+  }
+  let fullTitle = normalizeMatchText(title), fullQuery = normalizeMatchText(keyword);
+  fullTitle && fullTitle === fullQuery && (score += 1);
+  return score;
 }
 __name(scoreSearchTitle, "scoreSearchTitle");
 function getBuiltinSourceSearchCacheKey(queryKey, sourceKey) {
@@ -7723,7 +7752,7 @@ function hasCachedSearchAnimes(entry) {
 __name(hasCachedSearchAnimes, "hasCachedSearchAnimes");
 async function searchBuiltinInternal(keyword, options = {}) {
   ensureGlobals();
-  let queryKey = options.queryKey || normalizeMatchText(keyword) || keyword.toLowerCase(), sourceCache = options.sourceCache || {}, metaMap = {}, freshSources = {}, previousTimeout = globalThis.__REX_HTTP_TIMEOUT_SECONDS__;
+  let queryKey = options.queryKey || normalizeMatchText(keyword) || keyword.toLowerCase(), queryMeta = buildSearchQueryMeta(keyword, options.season), sourceCache = options.sourceCache || {}, metaMap = {}, freshSources = {}, previousTimeout = globalThis.__REX_HTTP_TIMEOUT_SECONDS__;
   previousTimeout === void 0 && (globalThis.__REX_HTTP_TIMEOUT_SECONDS__ = 8);
   let perSource;
   try {
@@ -7738,7 +7767,7 @@ async function searchBuiltinInternal(keyword, options = {}) {
         for (let raw of rawList) {
           if (!raw || typeof raw != "object") continue;
           let rawKey = getRawKey(sourceKey, raw);
-          if (rawKey == null || rawKey === "" || !isRawRelevant(sourceKey, raw, keyword)) continue;
+          if (rawKey == null || rawKey === "" || !isRawRelevant(sourceKey, raw, keyword, queryMeta)) continue;
           let keyStr = String(rawKey);
           if (seen.has(keyStr)) continue;
           seen.add(keyStr);
@@ -7753,7 +7782,7 @@ async function searchBuiltinInternal(keyword, options = {}) {
             imageUrl,
             episodeCount: episodeCount == null ? void 0 : Number(episodeCount) || void 0,
             source: sourceKey,
-            _score: scoreSearchTitle(title, keyword)
+            _score: scoreSearchTitle(title, keyword, queryMeta)
           }), out.length >= 12) break;
         }
         return out.length > 0 && (freshSources[sourceKey] = { animes: out, metaMap: sourceMeta }), out;
@@ -7769,6 +7798,40 @@ async function searchBuiltinInternal(keyword, options = {}) {
   return merged.sort((a, b) => (b._score || 0) - (a._score || 0)), { animes: merged, metaMap, freshSources };
 }
 __name(searchBuiltinInternal, "searchBuiltinInternal");
+function isSpecialEpisodeTitle(title) {
+  let text = String(title || "").replace(/^(?:\s*【[^】]*】)+/g, "").trim();
+  if (!text) return false;
+  if (/^(?:先导|预告|预告片|片花|花絮|幕后|番外|彩蛋|特辑|特别篇|特别企划|特别版|加更|衍生|纯享|精编|精剪|回顾|未播|看点|速看|彩排|直拍|采访|陪看|超前|抢先看|会员|独家|预热|发布会|首映|未删减)/.test(text))
+    return true;
+  let match = text.match(/^第\s*[0-9一二三四五六七八九十百千万]+\s*[期集话話回]\s*(?:上|中|下)?\s*[：:\-—·\s]*(.*)$/);
+  return !!match && /^(?:加更|番外|彩蛋|花絮|幕后|特辑|特别篇|特别企划|特别版|纯享|精编|精剪|未播|速看|片花|预告|彩排|陪看|超前|抢先看|会员|独家|预热)/.test(match[1]);
+}
+__name(isSpecialEpisodeTitle, "isSpecialEpisodeTitle");
+function buildBuiltinEpisodeEntries(links, label, sourceKey) {
+  let regular = [], special = [], specialCount = 0;
+  for (let index = 0; index < links.length; index++) {
+    let link = links[index], url = typeof link == "string" ? link : link && (link.url || link.link);
+    if (!url) continue;
+    let title = String(link && typeof link == "object" && (link.title || link.name) || `${label} 第${index + 1}集`), episodeNumber;
+    if (isSpecialEpisodeTitle(title)) {
+      specialCount += 1;
+      episodeNumber = specialCount === 1 ? "0" : `SP${specialCount}`;
+      special.push({
+        episodeId: encodeToken(BUILTIN_EPISODE_PREFIX, { s: sourceKey, u: url, t: title }),
+        episodeTitle: title,
+        episodeNumber
+      });
+    } else {
+      regular.push({
+        episodeId: encodeToken(BUILTIN_EPISODE_PREFIX, { s: sourceKey, u: url, t: title }),
+        episodeTitle: title,
+        episodeNumber: String(regular.length + 1)
+      });
+    }
+  }
+  return regular.concat(special);
+}
+__name(buildBuiltinEpisodeEntries, "buildBuiltinEpisodeEntries");
 async function getBuiltinDetail(animeId, params) {
   ensureGlobals();
   let map = await loadMetaMap(), meta = map[animeId] || null;
@@ -7799,16 +7862,7 @@ async function getBuiltinDetail(animeId, params) {
   }
   let links = anime && Array.isArray(anime.links) ? anime.links : [];
   if (!links.length) throw new Error("未找到该条目的分集信息");
-  return links.map((link, index) => {
-    let url = typeof link == "string" ? link : link && (link.url || link.link);
-    if (!url) return null;
-    let title = link && (link.title || link.name) || `${def.label} 第${index + 1}集`;
-    return {
-      episodeId: encodeToken(BUILTIN_EPISODE_PREFIX, { s: meta.s, u: url, t: title }),
-      episodeTitle: String(title),
-      episodeNumber: String(link && link.name || index + 1)
-    };
-  }).filter(Boolean);
+  return buildBuiltinEpisodeEntries(links, def.label, meta.s);
 }
 __name(getBuiltinDetail, "getBuiltinDetail");
 function normalizeSegmentList(segmentList, fallbackUrl) {
@@ -7943,7 +7997,7 @@ __name(getSegmentsForRange, "getSegmentsForRange");
 async function searchDanmu(params) {
   let query = String(params && (params.title || params.seriesName || params.keyword) || "").trim();
   if (!query) return { animes: [] };
-  let queryKey = normalizeMatchText(query) || query.toLowerCase(), extraServers = isExtraServerEnabled(params && params.serverEnabled) ? getExtraServers(params && params.server) : [], sourceCache = await loadTtlCache(SEARCH_CACHE_KEY, MAX_SEARCH_CACHE, SEARCH_CACHE_TTL_MS), freshEntries = {}, builtinPromise = searchBuiltinInternal(query, { queryKey, sourceCache }).catch((error) => (console.log(`[直连弹幕] 内置源搜索失败: ${error && (error.message || error)}`), { animes: [], metaMap: {}, freshSources: {} })), extraPromises = extraServers.map(async (source) => {
+  let queryMeta = buildSearchQueryMeta(query, params && params.season), queryKey = `${normalizeMatchText(query) || query.toLowerCase()}|s${queryMeta.season === null ? "any" : queryMeta.season}`, extraServers = isExtraServerEnabled(params && params.serverEnabled) ? getExtraServers(params && params.server) : [], sourceCache = await loadTtlCache(SEARCH_CACHE_KEY, MAX_SEARCH_CACHE, SEARCH_CACHE_TTL_MS), freshEntries = {}, builtinPromise = searchBuiltinInternal(query, { queryKey, sourceCache, season: queryMeta.season }).catch((error) => (console.log(`[直连弹幕] 内置源搜索失败: ${error && (error.message || error)}`), { animes: [], metaMap: {}, freshSources: {} })), extraPromises = extraServers.map(async (source) => {
     let cacheKey = getExtraSourceSearchCacheKey(queryKey, source), cachedEntry = sourceCache[cacheKey];
     if (hasCachedSearchAnimes(cachedEntry)) return cachedEntry.value.animes;
     let group = await searchExtraServer(source, query);
@@ -7973,10 +8027,12 @@ __name(searchDanmu, "searchDanmu");
 async function getDetailById(params) {
   let animeId = params && params.animeId;
   if (!animeId) throw new Error("缺少 animeId");
-  let cachedEpisodes = await getDetailCache(animeId);
+  let rawSeason = params && params.season, parsedSeason = rawSeason === void 0 || rawSeason === null || String(rawSeason).trim() === "" ? null : Number.parseInt(String(rawSeason), 10);
+  parsedSeason !== null && !Number.isFinite(parsedSeason) && (parsedSeason = null);
+  let cacheKey = parsedSeason === null ? animeId : `${animeId}|s${parsedSeason}`, cachedEpisodes = await getDetailCache(cacheKey);
   if (cachedEpisodes) return cachedEpisodes;
   let episodes;
-  return isCustomAnimeId(animeId) ? episodes = await getCustomDetail(animeId) : episodes = await getBuiltinDetail(animeId, params || {}), await putDetailCache(animeId, episodes), episodes;
+  return isCustomAnimeId(animeId) ? episodes = await getCustomDetail(animeId) : episodes = await getBuiltinDetail(animeId, params || {}), await putDetailCache(cacheKey, episodes), episodes;
 }
 __name(getDetailById, "getDetailById");
 async function getCommentsById(params) {
