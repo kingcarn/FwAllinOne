@@ -1,9 +1,9 @@
 var WidgetMetadata = {
   "id": "rex.danmu.makka.self",
   "title": "自用弹幕",
-  "version": "2.0.1",
-  "requiredVersion": "0.0.2",
-  "description": "自带腾讯、爱奇艺、优酷、芒果、巴哈五个直连弹幕源，无需填写弹幕 API；支持台湾繁简转换、颜色比例、弹幕屏蔽词、搜索结果屏蔽、数量上限；可选填写额外补充 API 获取内置源之外平台的弹幕。",
+  "version": "2.2.5",
+  "requiredVersion": "0.1.0",
+  "description": "自带腾讯、爱奇艺、优酷、芒果、巴哈、B站六个直连弹幕源，B站与巴哈弹幕源可独立开关；无需填写弹幕 API；支持按分集篇名本地自动匹配、B 站扫码登录、台湾繁简转换、颜色比例、弹幕屏蔽词、搜索结果屏蔽、数量上限；可选填写额外补充 API 获取内置源之外平台的弹幕。",
   "author": "𝙈𝙖𝙠𝙠𝙖𝙋𝙖𝙠𝙠𝙖",
   "site": "https://t.me/MakkaPakkaOvO",
   "iconurl": "https://assets.rexnow.tv/scripts/rex-icon.png",
@@ -14,6 +14,8 @@ var WidgetMetadata = {
       "获取详情": "Get Details",
       "获取弹幕": "Get Danmu",
       "启用额外补充 API": "Enable Extra API",
+      "启用B站弹幕源": "Enable Bilibili Source",
+      "启用巴哈弹幕源": "Enable Bahamut Source",
       "开启": "On",
       "关闭": "Off",
       "额外补充 API（可选）": "Extra API (Optional)",
@@ -29,6 +31,8 @@ var WidgetMetadata = {
       "获取详情": "取得詳情",
       "获取弹幕": "取得彈幕",
       "启用额外补充 API": "啟用額外補充 API",
+      "启用B站弹幕源": "啟用B站彈幕源",
+      "启用巴哈弹幕源": "啟用巴哈彈幕源",
       "开启": "開啟",
       "关闭": "關閉",
       "额外补充 API（可选）": "額外補充 API（可選）",
@@ -58,6 +62,40 @@ var WidgetMetadata = {
       ]
     },
     {
+      "name": "bilibiliEnabled",
+      "title": "启用B站弹幕源",
+      "type": "enumeration",
+      "value": "on",
+      "description": "关闭后不搜索也不请求B站弹幕源，已缓存的B站结果也不会出现在搜索列表中；重新开启后恢复。",
+      "enumOptions": [
+        {
+          "title": "开启",
+          "value": "on"
+        },
+        {
+          "title": "关闭",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "bahamutEnabled",
+      "title": "启用巴哈弹幕源",
+      "type": "enumeration",
+      "value": "on",
+      "description": "关闭后不搜索也不请求巴哈弹幕源，已缓存的巴哈结果也不会出现在搜索列表中；重新开启后恢复。",
+      "enumOptions": [
+        {
+          "title": "开启",
+          "value": "on"
+        },
+        {
+          "title": "关闭",
+          "value": "off"
+        }
+      ]
+    },
+    {
       "name": "server",
       "title": "额外补充 API（可选）",
       "type": "input",
@@ -68,7 +106,14 @@ var WidgetMetadata = {
         }
       ],
       "value": "",
-      "description": "模块已经自带腾讯、爱奇艺、优酷、芒果、巴哈五个直连弹幕源，无需填写此处。只有在需要补充内置源之外平台的弹幕时，才填写兼容弹弹play接口的弹幕 API。每行一条，可写 名称,地址；只写地址时自动用域名作名称。填好后是否启用由上方开关控制，关闭时配置保留但不会发起请求。"
+      "description": "模块已经自带腾讯、爱奇艺、优酷、芒果、巴哈、B站六个直连弹幕源，无需填写此处。只有在需要补充内置源之外平台的弹幕时，才填写兼容弹弹play接口的弹幕 API。每行一条，可写 名称,地址；只写地址时显示为「补充源」，不会显示域名。填好后是否启用由上方开关控制，关闭时配置保留但不会发起请求。"
+    },
+    {
+      "name": "bilibiliCookie",
+      "title": "B站 Cookie（可选）",
+      "type": "input",
+      "value": "",
+      "description": "推荐留空。点「登录B站」扫码并在手机上确认后会自动回写 Cookie；也可手动粘贴完整 Cookie（需包含 SESSDATA）"
     },
     {
       "name": "convertMode",
@@ -141,6 +186,23 @@ var WidgetMetadata = {
       "description": "填0或留空不限制。超出时按整集数量稳定抽样并按时间排序，分片源跨 30 秒窗口全程生效"
     }
   ],
+  "globalActions": [
+    {
+      "id": "bilibiliLogin",
+      "title": "登录B站",
+      "functionName": "openBilibiliLogin"
+    },
+    {
+      "id": "bilibiliLoginStatus",
+      "title": "检查B站登录状态",
+      "functionName": "checkBilibiliLogin"
+    },
+    {
+      "id": "bilibiliLogout",
+      "title": "退出B站登录",
+      "functionName": "logoutBilibili"
+    }
+  ],
   "modules": [
     {
       "id": "searchDanmu",
@@ -172,7 +234,7 @@ var WidgetMetadata = {
     }
   ]
 };
-// 本文件为 1.0.8 未压缩可读构建：与线上 1.0.8 功能一致，仅去除压缩并保留变量/函数结构。
+// 本文件为 1.2.3 未压缩可读构建：在 1.2.2 基础上增强本地自动匹配，支持分集篇名/弧光标题命中。
 // 下面仍会有少量超长字符串，它们是内嵌数据（台湾繁简词表、Brotli 字典），不是可执行代码。
 
 var __defProp2 = Object.defineProperty;
@@ -7218,7 +7280,7 @@ var BahamutSource = (_p = class extends BaseSource {
     }));
   }
 }, __name(_p, "BahamutSource"), _p);
-var BUILTIN_EPISODE_PREFIX = "REXDIRECT_BUILTIN_EPISODE__", CUSTOM_ANIME_PREFIX = "REXDIRECT_CUSTOM_ANIME__", CUSTOM_EPISODE_PREFIX = "REXDIRECT_CUSTOM_EPISODE__", META_CACHE_KEY = "rex_direct_meta_v1", MAX_META_ENTRIES = 80, SEARCH_CACHE_KEY = "rex_direct_search_source_cache_v3", DETAIL_CACHE_KEY = "rex_direct_detail_cache_v3", DIR_CACHE_KEY = "rex_direct_dir_cache_v1", SEARCH_CACHE_TTL_MS = 1800 * 1e3, DETAIL_CACHE_TTL_MS = 360 * 60 * 1e3, DIR_CACHE_TTL_MS = 360 * 60 * 1e3, MAX_SEARCH_CACHE = 120, MAX_DETAIL_CACHE = 50, MAX_DIR_CACHE = 24;
+var BUILTIN_EPISODE_PREFIX = "REXDIRECT_BUILTIN_EPISODE__", CUSTOM_ANIME_PREFIX = "REXDIRECT_CUSTOM_ANIME__", CUSTOM_EPISODE_PREFIX = "REXDIRECT_CUSTOM_EPISODE__", AUTO_EPISODE_PREFIX = "REXDIRECT_AUTO_EPISODE__", META_CACHE_KEY = "rex_direct_meta_v1", MAX_META_ENTRIES = 80, SEARCH_CACHE_KEY = "rex_direct_search_source_cache_v4", DETAIL_CACHE_KEY = "rex_direct_detail_cache_v3", DIR_CACHE_KEY = "rex_direct_dir_cache_v1", SEARCH_CACHE_TTL_MS = 1800 * 1e3, DETAIL_CACHE_TTL_MS = 360 * 60 * 1e3, DIR_CACHE_TTL_MS = 360 * 60 * 1e3, MAX_SEARCH_CACHE = 120, MAX_DETAIL_CACHE = 50, MAX_DIR_CACHE = 24;
 var MEM_TTL_CACHES = /* @__PURE__ */ new Map(), MEM_META_MAP = null, COLOR_PALETTE = [
   16711680,
   16776960,
@@ -7227,7 +7289,7 @@ var MEM_TTL_CACHES = /* @__PURE__ */ new Map(), MEM_META_MAP = null, COLOR_PALET
   13445375,
   11730943,
   11730790
-], MEM_STATES = /* @__PURE__ */ new Map(), STATE_TTL_MS = 1800 * 1e3;
+], MEM_STATES = /* @__PURE__ */ new Map(), MEM_AUTO_IDS = /* @__PURE__ */ new Map(), STATE_TTL_MS = 1800 * 1e3;
 function asArray(value) {
   if (Array.isArray(value)) return value;
   if (typeof value == "string")
@@ -7244,14 +7306,6 @@ function normalizeServerUrl(server) {
   return String(server || "").trim().replace(/\/+$/, "");
 }
 __name(normalizeServerUrl, "normalizeServerUrl");
-function getServerTitle(server) {
-  try {
-    return new URL(server).host || server;
-  } catch {
-    return server;
-  }
-}
-__name(getServerTitle, "getServerTitle");
 function looksLikeServerAddress(value) {
   return /^(https?:\/\/|localhost\b|127\.0\.0\.1\b)/i.test(String(value || "").trim());
 }
@@ -7262,10 +7316,10 @@ function parseServerLine(line) {
   let match = raw.match(/[，,]/);
   if (!match) {
     let server2 = normalizeServerUrl(raw);
-    return server2 ? { title: getServerTitle(server2), server: server2 } : null;
+    return server2 ? { title: "", server: server2 } : null;
   }
   let title = raw.slice(0, match.index).trim(), server = normalizeServerUrl(raw.slice(match.index + match[0].length));
-  return server ? { title: title || getServerTitle(server), server } : null;
+  return server ? { title, server } : null;
 }
 __name(parseServerLine, "parseServerLine");
 function isExtraServerEnabled(flag) {
@@ -7274,6 +7328,15 @@ function isExtraServerEnabled(flag) {
   return !["off", "false", "0", "close", "disabled", "关闭", "關閉"].includes(value);
 }
 __name(isExtraServerEnabled, "isExtraServerEnabled");
+function assignDefaultServerTitles(list) {
+  let unnamed = list.filter((item) => !item.title), total = unnamed.length;
+  for (let index = 0; index < total; index++) {
+    let item = unnamed[index];
+    item.title = total === 1 ? "补充源" : `补充源${index + 1}`;
+  }
+  return list;
+}
+__name(assignDefaultServerTitles, "assignDefaultServerTitles");
 function getExtraServers(server) {
   let value = Array.isArray(server) ? server.join(`
 `) : server, raw = String(value || "").trim();
@@ -7282,9 +7345,9 @@ function getExtraServers(server) {
   if (lines.length === 1) {
     let parts = lines[0].split(/[，,]/).map((item) => item.trim()).filter(Boolean);
     if (parts.length > 1 && parts.every(looksLikeServerAddress))
-      return dedupeServers(parts.map((item) => parseServerLine(item)).filter(Boolean));
+      return assignDefaultServerTitles(dedupeServers(parts.map((item) => parseServerLine(item)).filter(Boolean)));
   }
-  return dedupeServers(lines.map(parseServerLine).filter(Boolean));
+  return assignDefaultServerTitles(dedupeServers(lines.map(parseServerLine).filter(Boolean)));
 }
 __name(getExtraServers, "getExtraServers");
 function dedupeServers(list) {
@@ -7409,16 +7472,629 @@ function processDanmuComments(list, options) {
   }), working;
 }
 __name(processDanmuComments, "processDanmuComments");
+function readBiliVarint(bytes, offset) {
+  let value = 0, multiplier = 1, pos = offset, count = 0;
+  while (pos < bytes.length && count < 10) {
+    let byte = bytes[pos++];
+    count += 1;
+    value += (byte & 127) * multiplier;
+    if (!(byte & 128))
+      return [value, pos];
+    multiplier *= 128;
+  }
+  return [null, pos];
+}
+__name(readBiliVarint, "readBiliVarint");
+function readBiliBytes(bytes, offset) {
+  let [length, next] = readBiliVarint(bytes, offset);
+  if (length === null || next < 0 || next + length > bytes.length)
+    return [null, -1];
+  return [bytes.subarray(next, next + length), next + length];
+}
+__name(readBiliBytes, "readBiliBytes");
+function skipBiliField(bytes, offset, wireType) {
+  if (wireType === 0) return readBiliVarint(bytes, offset)[1];
+  if (wireType === 1) return offset + 8 <= bytes.length ? offset + 8 : -1;
+  if (wireType === 2) return readBiliBytes(bytes, offset)[1];
+  if (wireType === 5) return offset + 4 <= bytes.length ? offset + 4 : -1;
+  return -1;
+}
+__name(skipBiliField, "skipBiliField");
+function parseDmSegConfig(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) return null;
+  let pos = 0, config = null;
+  while (pos < bytes.length) {
+    let before = pos, [tag, next] = readBiliVarint(bytes, pos);
+    if (tag === null || next <= before || next > bytes.length) break;
+    pos = next;
+    let field = tag >>> 3, wire = tag & 7;
+    if (wire === 0) {
+      let [, valueNext] = readBiliVarint(bytes, pos);
+      if (valueNext === null || valueNext > bytes.length) break;
+      pos = valueNext;
+    } else if (wire === 2) {
+      let [chunk, start] = readBiliBytes(bytes, pos);
+      if (!chunk || start > bytes.length) break;
+      if (field === 4) {
+        let inner = 0, pageSize = 0, total = 0;
+        while (inner < chunk.length) {
+          let innerBefore = inner, [innerTag, innerNext] = readBiliVarint(chunk, inner);
+          if (innerTag === null || innerNext <= innerBefore || innerNext > chunk.length) break;
+          inner = innerNext;
+          let innerField = innerTag >>> 3, innerWire = innerTag & 7;
+          if (innerWire === 0) {
+            let [value, valueNext] = readBiliVarint(chunk, inner);
+            if (value === null || valueNext > chunk.length) break;
+            inner = valueNext;
+            if (innerField === 1) pageSize = value;
+            else if (innerField === 2) total = value;
+          } else {
+            let skipped = skipBiliField(chunk, inner, innerWire);
+            if (skipped <= inner) break;
+            inner = skipped;
+          }
+        }
+        config = { pageSize, total };
+      }
+      pos = start;
+    } else if (wire === 5) pos += 4;
+    else if (wire === 1) pos += 8;
+    else break;
+    if (pos > bytes.length) break;
+  }
+  return config;
+}
+__name(parseDmSegConfig, "parseDmSegConfig");
+function parseDanmakuBytes(bytes) {
+  let elements = [], offset = 0;
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) return elements;
+  while (offset < bytes.length) {
+    let [tag, afterTag] = readBiliVarint(bytes, offset);
+    if (tag === null || afterTag < 0) break;
+    let field = tag >>> 3, wire = tag & 7;
+    offset = afterTag;
+    if (field !== 1 || wire !== 2) {
+      let skipped = skipBiliField(bytes, offset, wire);
+      if (skipped <= offset) break;
+      offset = skipped;
+      continue;
+    }
+    let [msg, nextOffset] = readBiliBytes(bytes, offset);
+    if (!msg || nextOffset < 0) break;
+    offset = nextOffset;
+    let inner = 0, complete = true, elem = { progress: 0, mode: 1, color: 0, content: "" };
+    while (inner < msg.length) {
+      let [innerTag, afterInnerTag] = readBiliVarint(msg, inner);
+      if (innerTag === null || afterInnerTag < 0) { complete = false; break; }
+      let innerField = innerTag >>> 3, innerWire = innerTag & 7;
+      inner = afterInnerTag;
+      if (innerWire === 0) {
+        let [value, valueNext] = readBiliVarint(msg, inner);
+        if (value === null || valueNext < 0) { complete = false; break; }
+        inner = valueNext;
+        if (innerField === 2) elem.progress = value;
+        else if (innerField === 3) elem.mode = value;
+        else if (innerField === 4) elem.fontsize = value;
+        else if (innerField === 5) elem.color = value;
+        else if (innerField === 8) elem.ctime = value;
+        else if (innerField === 9) elem.weight = value;
+        else if (innerField === 11) elem.pool = value;
+        else if (innerField === 13) elem.attr = value;
+        else if (innerField === 15) elem.like_num = value;
+        else if (innerField === 24) elem.colorful = value;
+      } else if (innerWire === 2) {
+        let [valueBytes, valueNext] = readBiliBytes(msg, inner);
+        if (!valueBytes || valueNext < 0) { complete = false; break; }
+        inner = valueNext;
+        if (innerField === 6) elem.midHash = utf8BytesToString(valueBytes);
+        else if (innerField === 7) elem.content = utf8BytesToString(valueBytes);
+        else if (innerField === 10) elem.action = utf8BytesToString(valueBytes);
+        else if (innerField === 12) elem.idStr = utf8BytesToString(valueBytes);
+        else if (innerField === 22) elem.animation = utf8BytesToString(valueBytes);
+      } else {
+        let skipped = skipBiliField(msg, inner, innerWire);
+        if (skipped <= inner) { complete = false; break; }
+        inner = skipped;
+      }
+    }
+    if (complete && typeof elem.content === "string" && elem.content.trim())
+      elements.push(elem);
+  }
+  return elements;
+}
+__name(parseDanmakuBytes, "parseDanmakuBytes");
+function parseDanmakuBase64(base64) {
+  try {
+    return parseDanmakuBytes(base64ToBytes(base64));
+  } catch (error) {
+    log("warn", `[bilibili] 弹幕数据解析失败: ${error && error.message || error}`);
+    return [];
+  }
+}
+__name(parseDanmakuBase64, "parseDanmakuBase64");
+var BILIBILI_WEB_REFERER = "https://www.bilibili.com/", BILIBILI_WEB_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+var BilibiliSource = (_q = class extends BaseSource {
+  // WBI 签名需要浏览器先获取一次动态密钥
+  async _getWbiMixinKey() {
+    let now = Math.floor(Date.now() / 1e3), cache = BilibiliSource.WBI_MIXIN_KEY_CACHE;
+    if (cache.key && now - cache.timestamp < BilibiliSource.WBI_MIXIN_KEY_TTL)
+      return cache.key;
+    try {
+      let navResp = await httpGet("https://api.bilibili.com/x/web-interface/nav", {
+        headers: {
+          "User-Agent": BILIBILI_WEB_UA,
+          "Referer": BILIBILI_WEB_REFERER,
+          "Cookie": globals.bilibliCookie || ""
+        }
+      });
+      let data = typeof navResp.data == "string" ? JSON.parse(navResp.data) : navResp.data;
+      let wbiImg = data && data.data && data.data.wbi_img || {}, imgUrl = wbiImg.img_url || "", subUrl = wbiImg.sub_url || "", imgKey = imgUrl.split("/").pop().split(".")[0] || "", subKey = subUrl.split("/").pop().split(".")[0] || "";
+      // 未登录时 nav 返回 code=-101，但 wbi_img 仍是真实密钥，不能丢弃
+      if ((imgKey + subKey).length < 64) {
+        log("error", "[bilibili] 获取 WBI 密钥失败:", data && data.message);
+        return "dba4a5925b345b4598b7452c75070bca";
+      }
+      let mixinKey = BilibiliSource.WBI_MIXIN_KEY_TABLE.map((i) => (imgKey + subKey)[i]).join("").substring(0, 32);
+      cache.key = mixinKey, cache.timestamp = now;
+      log("info", "[bilibili] 成功获取新的 WBI mixin key");
+      return mixinKey;
+    } catch (error) {
+      log("error", "[bilibili] 获取 WBI 密钥失败:", error && error.message);
+      return "dba4a5925b345b4598b7452c75070bca";
+    }
+  }
+  _getWbiSignedParams(params, mixinKey) {
+    let signed = { ...params };
+    signed.wts = Math.floor(Date.now() / 1e3);
+    for (let key of Object.keys(signed))
+      signed[key] = String(signed[key] ?? "").replace(/[!'()*]/g, "");
+    let sortedKeys = Object.keys(signed).sort(), query = sortedKeys.map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(signed[key])}`).join("&");
+    signed.w_rid = md5(query + mixinKey);
+    return signed;
+  }
+  async _searchByType(keyword, searchType, mixinKey) {
+    try {
+      log("info", `[bilibili] 搜索类型 '${searchType}'，关键词 '${keyword}'`);
+      let signed = this._getWbiSignedParams({ keyword, search_type: searchType }, mixinKey), query = Object.keys(signed).map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(signed[key])}`).join("&"), url = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`;
+      let response = await httpGet(url, {
+        headers: {
+          "User-Agent": BILIBILI_WEB_UA,
+          "Referer": BILIBILI_WEB_REFERER,
+          "Cookie": globals.bilibliCookie || ""
+        }
+      });
+      let data = typeof response.data == "string" ? JSON.parse(response.data) : response.data;
+      if (!data || data.code !== 0 || !data.data || !Array.isArray(data.data.result)) {
+        log("info", `[bilibili] 类型 '${searchType}' 无结果 (Code: ${data && data.code})`);
+        return [];
+      }
+      let results = [];
+      for (let item of data.data.result) {
+        let mediaId = item.season_id ? `ss${item.season_id}` : item.bvid ? `bv${item.bvid}` : "";
+        if (!mediaId) continue;
+        let mediaType = this._extractMediaType(item.season_type_name), episodeCount = mediaType === "电影" ? 1 : item.ep_size || 0, year = null;
+        try {
+          if (item.pubdate) {
+            if (typeof item.pubdate == "number") year = new Date(item.pubdate * 1e3).getFullYear();
+            else if (typeof item.pubdate == "string" && item.pubdate.length >= 4) year = parseInt(item.pubdate.substring(0, 4), 10);
+          } else if (item.pubtime) year = new Date(item.pubtime * 1e3).getFullYear();
+        } catch {
+        }
+        let cleanedTitle = decodeHtmlEntities(String(item.title || "").replace(/<[^>]+>/g, "")).replace(/:/g, "：").trim(), cleanedOrgTitle = decodeHtmlEntities(String(item.org_title || "").replace(/<[^>]+>/g, "")).trim(), imageUrl = item.cover || "";
+        if (imageUrl.startsWith("//")) imageUrl = "https:" + imageUrl;
+        else if (imageUrl.startsWith("http://")) imageUrl = "https://" + imageUrl.slice(7);
+        let aliases = [cleanedTitle, cleanedOrgTitle].filter((value, index, arr) => value && arr.indexOf(value) === index);
+        results.push({
+          provider: "bilibili",
+          mediaId,
+          mdId: item.media_id ? `md${item.media_id}` : null,
+          title: cleanedTitle,
+          org_title: cleanedOrgTitle,
+          aliases,
+          type: mediaType,
+          year,
+          imageUrl,
+          episodeCount
+        });
+      }
+      log("info", `[bilibili] 类型 '${searchType}' 找到 ${results.length} 个结果`);
+      return results;
+    } catch (error) {
+      log("error", `[bilibili] 搜索类型 '${searchType}' 失败:`, error && error.message);
+      return [];
+    }
+  }
+  _extractMediaType(seasonTypeName) {
+    let typeName = String(seasonTypeName || "").toLowerCase();
+    if (typeName.includes("电影") || typeName.includes("movie")) return "电影";
+    if (typeName.includes("番剧") || typeName.includes("国创") || typeName.includes("动漫") || typeName.includes("anime")) return "动漫";
+    if (typeName.includes("纪录片") || typeName.includes("documentary")) return "纪录片";
+    if (typeName.includes("综艺") || typeName.includes("variety")) return "综艺";
+    if (typeName.includes("电视剧") || typeName.includes("剧集") || typeName.includes("drama") || typeName.includes("tv")) return "电视剧";
+    return "电视剧";
+  }
+  async search(keyword) {
+    try {
+      log("info", `[bilibili] 开始搜索: ${keyword}`);
+      let mixinKey = await this._getWbiMixinKey(), lists = await Promise.all([
+        this._searchByType(keyword, "media_bangumi", mixinKey),
+        this._searchByType(keyword, "media_ft", mixinKey)
+      ]), finalResults = [], seen = /* @__PURE__ */ new Set();
+      for (let item of lists.flat()) {
+        let idKey = item && (item.mediaId || item.season_id ? item.mediaId : null);
+        if (!idKey || seen.has(idKey)) continue;
+        seen.add(idKey), finalResults.push(item);
+      }
+      log("info", `[bilibili] 搜索完成，找到 ${finalResults.length} 个有效结果`);
+      return finalResults;
+    } catch (error) {
+      log("error", "[bilibili] 搜索出错:", error && error.message);
+      return [];
+    }
+  }
+  async _resolveMediaInfo(mediaId) {
+    try {
+      let res = await httpGet(`https://api.bilibili.com/pgc/review/user?media_id=${mediaId}`, {
+        headers: { "User-Agent": BILIBILI_WEB_UA, "Referer": BILIBILI_WEB_REFERER }
+      });
+      let data = typeof res.data == "string" ? JSON.parse(res.data) : res.data;
+      if (data && data.code === 0 && data.result && data.result.media) {
+        let media = data.result.media;
+        return { seasonId: `ss${media.season_id}`, cover: media.cover || media.horizontal_picture || "" };
+      }
+    } catch (error) {
+      log("error", `[bilibili] 获取媒体信息失败 (md${mediaId}):`, error && error.message);
+    }
+    return { seasonId: null, cover: "" };
+  }
+  _sortEpisodesByNumber(episodes, getNumber, fallback = null) {
+    let numbers = episodes.map(getNumber);
+    if (numbers.every((number) => number !== null)) {
+      episodes.forEach((episode, i) => episode._sortKey = numbers[i]);
+      episodes.sort((a, b) => a._sortKey - b._sortKey);
+    } else if (fallback) episodes.sort(fallback);
+  }
+  async _getPgcEpisodes(seasonId) {
+    let rawEpisodes = [], apis = [
+      `https://api.bilibili.com/pgc/view/web/season?season_id=${seasonId}`,
+      `https://api.bilibili.com/pgc/web/season/section?season_id=${seasonId}`
+    ];
+    for (let url of apis) {
+      try {
+        let response = await httpGet(url, {
+          headers: {
+            "User-Agent": BILIBILI_WEB_UA,
+            "Referer": BILIBILI_WEB_REFERER,
+            "Cookie": globals.bilibliCookie || ""
+          }
+        });
+        let data = typeof response.data == "string" ? JSON.parse(response.data) : response.data;
+        if (data && data.code === 0 && data.result) {
+          rawEpisodes = data.result.main_section && data.result.main_section.episodes || data.result.episodes || [];
+          if (data.result.cover) rawEpisodes._cover = data.result.cover;
+          if (data.result.title) rawEpisodes._seasonTitle = data.result.title;
+          if (Array.isArray(data.result.seasons)) rawEpisodes._seasons = data.result.seasons;
+          if (rawEpisodes.length > 0) break;
+        }
+      } catch (error) {
+      }
+    }
+    if (rawEpisodes.length === 0) {
+      log("error", `[bilibili] 获取番剧分集失败 (season_id=${seasonId}): 所有接口均无数据`);
+      return [];
+    }
+    let isPreviewEpisode = (ep) => {
+      if (ep.badge === "预告") return true;
+      if (ep.section_type !== 1) return false;
+      let title = String(ep.show_title || ep.title || "").trim();
+      return title === "预告" || /^(?:第\s*)?\d+\s*[集话話期]?\s*预告$/.test(title);
+    }, playableEpisodes = rawEpisodes.filter((ep) => !isPreviewEpisode(ep));
+    if (playableEpisodes.length > 0 && playableEpisodes.length < rawEpisodes.length)
+      log("info", `[bilibili] 去掉 ${rawEpisodes.length - playableEpisodes.length} 个预告集`);
+    let episodes = (playableEpisodes.length > 0 ? playableEpisodes : rawEpisodes).map((ep, index) => {
+      let displayTitle = "";
+      if (ep.show_title) displayTitle = ep.show_title;
+      else {
+        let epIndex = ep.title || String(index + 1), longTitle = ep.long_title || "";
+        displayTitle = /^\d+(\.\d+)?$/.test(epIndex) ? `第${epIndex}话` : epIndex;
+        if (longTitle && longTitle !== epIndex) displayTitle += ` ${longTitle}`;
+      }
+      return {
+        vid: `${ep.aid},${ep.cid}`,
+        id: ep.id,
+        title: String(displayTitle).trim(),
+        link: `https://www.bilibili.com/bangumi/play/ep${ep.id}`
+      };
+    });
+    this._sortEpisodesByNumber(episodes, (episode) => extractEpisodeNumberFromTitle(episode.title));
+    if (rawEpisodes._cover) episodes._cover = rawEpisodes._cover;
+    if (rawEpisodes._seasonTitle) episodes._seasonTitle = rawEpisodes._seasonTitle;
+    if (rawEpisodes._seasons) episodes._seasons = rawEpisodes._seasons;
+    log("info", `[bilibili] 获取到 ${episodes.length} 个番剧分集`);
+    return episodes;
+  }
+  async _getUgcEpisodes(bvid) {
+    try {
+      let url = `https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`, response = await httpGet(url, {
+        headers: {
+          "User-Agent": BILIBILI_WEB_UA,
+          "Referer": BILIBILI_WEB_REFERER,
+          "Cookie": globals.bilibliCookie || ""
+        }
+      });
+      let data = typeof response.data == "string" ? JSON.parse(response.data) : response.data;
+      if (!data || data.code !== 0 || !data.data) {
+        log("error", `[bilibili] 获取视频分集失败 (bvid=${bvid}):`, data && data.message);
+        return [];
+      }
+      let pages = data.data.pages || [];
+      if (pages.length === 0) return [];
+      let episodes = pages.map((page, index) => ({
+        vid: `${data.data.aid},${page.cid}`,
+        id: page.cid,
+        title: (page.part || `P${page.page}`).trim(),
+        link: `https://www.bilibili.com/video/${bvid}?p=${page.page}`
+      }));
+      log("info", `[bilibili] 获取到 ${episodes.length} 个视频分集`);
+      return episodes;
+    } catch (error) {
+      log("error", `[bilibili] 获取视频分集出错 (bvid=${bvid}):`, error && error.message);
+      return [];
+    }
+  }
+  async getEpisodes(id) {
+    id = String(id || "");
+    if (id.startsWith("md")) {
+      let mediaInfo = await this._resolveMediaInfo(id.substring(2));
+      if (mediaInfo.seasonId) {
+        let episodes = await this._getPgcEpisodes(mediaInfo.seasonId.substring(2));
+        episodes._cover = mediaInfo.cover;
+        return episodes;
+      }
+      return [];
+    }
+    if (id.startsWith("ss")) return await this._getPgcEpisodes(id.substring(2));
+    if (id.startsWith("bv")) return await this._getUgcEpisodes(id.substring(2));
+    log("error", `[bilibili] 不支持的 ID 格式: ${id}`);
+    return [];
+  }
+  _buildEpisodeLink(epLink, anime) {
+    let url = String(epLink || ""), query = [];
+    if (anime && anime.mediaId && String(anime.mediaId).startsWith("ss"))
+      query.push(`season_id=${encodeURIComponent(String(anime.mediaId).slice(2))}`);
+    if (anime && anime.isOversea) query.push("area=hkmt");
+    if (query.length > 0) url += (url.includes("?") ? "&" : "?") + query.join("&");
+    return url;
+  }
+  async handleAnimes(sourceAnimes, queryTitle, curAnimes, detailStore = null, querySeason = null) {
+    if (!sourceAnimes || !Array.isArray(sourceAnimes)) {
+      log("error", "[bilibili] sourceAnimes is not a valid array");
+      return [];
+    }
+    let tmpAnimes = [];
+    await Promise.all(sourceAnimes.map(async (anime) => {
+      try {
+        if (!anime) return;
+        anime.aliases = Array.isArray(anime.aliases) ? anime.aliases.slice() : [];
+        if (anime.title && !anime.aliases.includes(anime.title)) anime.aliases.push(anime.title);
+        if (anime.org_title && !anime.aliases.includes(anime.org_title)) anime.aliases.push(anime.org_title);
+        let eps = await this.getEpisodes(anime.mediaId);
+        if (!eps || eps.length === 0) {
+          log("info", `[bilibili] ${anime.title} 无分集，跳过`);
+          return;
+        }
+        if (eps._cover) anime.imageUrl = eps._cover;
+        let links = eps.map((ep, index) => ({
+          name: String(index + 1),
+          url: this._buildEpisodeLink(ep.link, anime),
+          title: `【bilibili1】 ${ep.title}`
+        }));
+        if (links.length === 0) return;
+        let displayTitle = anime._displayTitle || simplized(anime.title || ""), numericAnimeId = convertToAsciiSum(anime.mediaId), animeType = anime.type || "电视剧";
+        let transformedAnime = {
+          animeId: numericAnimeId,
+          bangumiId: anime.mediaId,
+          animeTitle: `${formatDubVersionTitle(displayTitle)}(${anime.year || "N/A"})【${animeType}】from bilibili`,
+          type: animeType,
+          typeDescription: animeType,
+          imageUrl: anime.imageUrl || "",
+          startDate: generateValidStartDate(anime.year),
+          episodeCount: links.length,
+          rating: 0,
+          isFavorited: true,
+          source: "bilibili",
+          aliases: anime.aliases
+        };
+        tmpAnimes.push(transformedAnime);
+        addAnime({ ...transformedAnime, links }, detailStore);
+        if (globals.animes.length > globals.MAX_ANIMES) removeEarliestAnime();
+      } catch (error) {
+        log("error", `[bilibili] 处理 ${anime && anime.title} 失败:`, error && error.message);
+      }
+    }));
+    this.sortAndPushAnimesByYear(tmpAnimes, curAnimes);
+    return tmpAnimes;
+  }
+  _parseBiliQuery(id) {
+    let result = {}, query = String(id || "").split("?")[1] || "";
+    for (let part of query.split("&")) {
+      if (!part) continue;
+      let index = part.indexOf("="), key = index >= 0 ? part.slice(0, index) : part, value = index >= 0 ? part.slice(index + 1) : "";
+      result[decodeURIComponent(key)] = decodeURIComponent(value);
+    }
+    return result;
+  }
+  async _extractVideoInfo(id) {
+    log("info", "[bilibili] 提取B站视频信息...", id);
+    let api_video_info = "https://api.bilibili.com/x/web-interface/view", api_epid_cid = "https://api.bilibili.com/pgc/view/web/season", match = String(id || "").match(/^(https?:\/\/[^\/]+)(\/[^?#]*)/);
+    if (!match) {
+      log("error", "[bilibili] Invalid URL");
+      return null;
+    }
+    let path = match[2].split("/").filter(Boolean);
+    path.unshift("");
+    let cid, aid, duration, title;
+    if (id.includes("video/")) {
+      try {
+        let query = this._parseBiliQuery(id), p = Math.max(1, parseInt(query.p || "1", 10) || 1), videoInfoUrl;
+        if (id.includes("BV")) videoInfoUrl = `${api_video_info}?bvid=${path[2]}`;
+        else videoInfoUrl = `${api_video_info}?aid=${path[2].substring(2)}`;
+        let res = await httpGet(videoInfoUrl, {
+          headers: { "Content-Type": "application/json", "User-Agent": BILIBILI_WEB_UA, "Referer": BILIBILI_WEB_REFERER, "Cookie": globals.bilibliCookie || "" }
+        });
+        let data = typeof res.data == "string" ? JSON.parse(res.data) : res.data;
+        if (!data || data.code !== 0 || !data.data) {
+          log("error", "[bilibili] 获取普通投稿视频信息失败:", data && data.message);
+          return null;
+        }
+        let pages = data.data.pages || [], page = pages[p - 1] || pages[0];
+        if (!page) return null;
+        aid = data.data.aid, cid = page.cid, duration = page.duration;
+      } catch (error) {
+        log("error", "[bilibili] 请求普通投稿视频信息失败:", error && error.message);
+        return null;
+      }
+    } else if (id.includes("bangumi/") && id.includes("ep")) {
+      try {
+        let epid = path.slice(-1)[0].slice(2), query = this._parseBiliQuery(id), seasonId = query.season_id || null, isOversea = query.area === "hkmt";
+        let res = await httpGet(`${api_epid_cid}?ep_id=${epid}`, {
+          headers: { "Content-Type": "application/json", "User-Agent": BILIBILI_WEB_UA, "Referer": BILIBILI_WEB_REFERER, "Cookie": globals.bilibliCookie || "" }
+        });
+        let data = typeof res.data == "string" ? JSON.parse(res.data) : res.data;
+        let ep = data && data.code === 0 && data.result && (data.result.episodes || data.result.main_section && data.result.main_section.episodes || []).find((item) => String(item.id) === String(epid));
+        if (ep) {
+          cid = ep.cid, aid = ep.aid, duration = (ep.duration || 0) / 1e3, title = ep.share_copy || ep.long_title || ep.show_title || "";
+        }
+        if (!ep && seasonId) {
+          let sectionRes = await httpGet(`https://api.bilibili.com/pgc/web/season/section?season_id=${seasonId}`, {
+            headers: { "User-Agent": BILIBILI_WEB_UA, "Cookie": globals.bilibliCookie || "", "Referer": BILIBILI_WEB_REFERER }
+          });
+          let sectionData = typeof sectionRes.data == "string" ? JSON.parse(sectionRes.data) : sectionRes.data;
+          let sectionEp = sectionData && sectionData.code === 0 && sectionData.result && sectionData.result.main_section && sectionData.result.main_section.episodes && sectionData.result.main_section.episodes.find((item) => String(item.id) === String(epid));
+          if (sectionEp) {
+            cid = sectionEp.cid, aid = sectionEp.aid, duration = (sectionEp.duration || 0) / 1e3, title = sectionEp.long_title || sectionEp.show_title || "";
+          }
+        }
+        if (!cid) {
+          log("error", "[bilibili] 未找到匹配的番剧集信息", { epid, seasonId, isOversea });
+          return null;
+        }
+      } catch (error) {
+        log("error", "[bilibili] 请求番剧视频信息失败:", error && error.message);
+        return null;
+      }
+    } else if (id.includes("bangumi/") && id.includes("ss")) {
+      try {
+        let seasonId = path.slice(-1)[0].slice(2).split("?")[0], res = await httpGet(`${api_epid_cid}?season_id=${seasonId}`, {
+          headers: { "Content-Type": "application/json", "User-Agent": BILIBILI_WEB_UA, "Referer": BILIBILI_WEB_REFERER, "Cookie": globals.bilibliCookie || "" }
+        });
+        let data = typeof res.data == "string" ? JSON.parse(res.data) : res.data;
+        if (!data || data.code !== 0 || !data.result) {
+          log("error", "[bilibili] 获取番剧视频信息失败:", data && data.message);
+          return null;
+        }
+        let episodes = data.result.episodes || data.result.main_section && data.result.main_section.episodes || [];
+        if (episodes.length === 0) return null;
+        let firstEpisode = episodes[0];
+        cid = firstEpisode.cid, aid = firstEpisode.aid, duration = (firstEpisode.duration || 0) / 1e3, title = firstEpisode.share_copy || firstEpisode.long_title || "";
+      } catch (error) {
+        log("error", "[bilibili] 请求番剧视频信息失败:", error && error.message);
+        return null;
+      }
+    } else {
+      log("error", "[bilibili] 不支持的B站视频网址，仅支持普通视频(av,bv)、剧集视频(ep,ss)");
+      return null;
+    }
+    if (duration === void 0 || !Number.isFinite(Number(duration))) duration = 0;
+    log("info", `[bilibili] 提取视频信息完成: cid=${cid}, aid=${aid}, duration=${duration}`);
+    return { cid, aid, duration: Number(duration) || 0, title };
+  }
+  async getEpisodeDanmu(id) {
+    let segmentResult = await this.getEpisodeDanmuSegments(id), segmentList = segmentResult && segmentResult.segmentList || [], contents = [];
+    for (let segment of segmentList) {
+      try {
+        contents.push(...await this.getEpisodeSegmentDanmu(segment));
+      } catch (error) {
+        log("info", "[bilibili] 获取弹幕分段出错，停止后续请求:", error && error.message);
+        break;
+      }
+    }
+    return contents;
+  }
+  async getEpisodeDanmuSegments(id) {
+    log("info", "[bilibili] 获取B站弹幕分段列表...", id);
+    let videoInfo = await this._extractVideoInfo(id);
+    if (!videoInfo)
+      return new SegmentListResponse({ type: "bilibili1", segmentList: [] });
+    let { cid, aid, duration } = videoInfo, cookie = globals.bilibliCookie || "", segmentSize = 360, total = 0;
+    try {
+      let viewUrl = `https://api.bilibili.com/x/v2/dm/web/view?type=1&oid=${cid}${aid ? `&pid=${aid}` : ""}`, resp = await httpGet(viewUrl, {
+        headers: { "User-Agent": BILIBILI_WEB_UA, "Referer": BILIBILI_WEB_REFERER, "Cookie": cookie },
+        base64Data: true,
+        retries: 1
+      });
+      let config = resp && resp.data ? parseDmSegConfig(base64ToBytes(resp.data)) : null;
+      if (config && config.pageSize > 0) {
+        segmentSize = Math.round(config.pageSize / 1e3) || 360;
+        total = Number(config.total) || 0;
+      }
+    } catch (error) {
+      log("info", `[bilibili] 获取弹幕元数据配置失败，回退默认分段: ${error && error.message}`);
+    }
+    let maxLen = total > 0 ? total : duration > 0 ? Math.ceil(duration / segmentSize) : 36;
+    if (duration > 0) maxLen = Math.max(maxLen, Math.ceil(duration / segmentSize));
+    let segmentList = [];
+    for (let i = 0; i < maxLen; i += 1) {
+      let index = i + 1;
+      segmentList.push({
+        type: "bilibili1",
+        segment_start: i * segmentSize,
+        segment_end: duration > 0 ? Math.min(index * segmentSize, duration) : index * segmentSize,
+        url: `https://api.bilibili.com/x/v2/dm/web/seg.so?type=1&oid=${cid}${aid ? `&pid=${aid}` : ""}&segment_index=${index}`
+      });
+    }
+    log("info", `[bilibili] 分段: segmentSize=${segmentSize}, maxLen=${maxLen}`);
+    return new SegmentListResponse({ type: "bilibili1", duration: duration > 0 ? duration : 0, segmentList });
+  }
+  async getEpisodeSegmentDanmu(segment) {
+    if (!segment || !segment.url) return [];
+    let url = String(segment.url).split("#")[0], response = await httpGet(url, {
+      headers: {
+        "User-Agent": BILIBILI_WEB_UA,
+        "Referer": BILIBILI_WEB_REFERER,
+        "Cookie": globals.bilibliCookie || ""
+      },
+      base64Data: true,
+      retries: 1
+    });
+    if (!response || !response.data) return [];
+    let raw = parseDanmakuBase64(response.data);
+    return raw.length > 0 ? this.formatComments(raw) : [];
+  }
+  formatComments(comments) {
+    return (Array.isArray(comments) ? comments : []).map((comment) => ({ ...comment, like: comment.like_num || 0 }));
+  }
+}, __name(_q, "BilibiliSource"), _q);
+BilibiliSource.WBI_MIXIN_KEY_CACHE = { key: null, timestamp: 0 };
+BilibiliSource.WBI_MIXIN_KEY_TTL = 3600;
+BilibiliSource.WBI_MIXIN_KEY_TABLE = [
+  46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49,
+  33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40,
+  61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11,
+  36, 20, 34, 44, 52
+];
+
 var SOURCE_DEFS = {
   tencent: { label: "腾讯", typeName: "qq", defaultType: "影视", Ctor: TencentSource },
   iqiyi: { label: "爱奇艺", typeName: "qiyi", defaultType: "影视", Ctor: IqiyiSource },
   youku: { label: "优酷", typeName: "youku", defaultType: "影视", Ctor: YoukuSource },
   imgo: { label: "芒果", typeName: "imgo", defaultType: "影视", Ctor: MangoSource },
-  bahamut: { label: "巴哈", typeName: "bahamut", defaultType: "动漫", Ctor: BahamutSource }
+  bahamut: { label: "巴哈", typeName: "bahamut", defaultType: "动漫", Ctor: BahamutSource },
+  bilibili: { label: "B站", typeName: "bilibili1", defaultType: "影视", Ctor: BilibiliSource }
 }, globalsReady = false, sourceInstances = null;
 function ensureGlobals() {
   globalsReady || (Globals.init({
-    SOURCE_ORDER: "tencent,iqiyi,youku,imgo,bahamut",
+    SOURCE_ORDER: "tencent,iqiyi,youku,imgo,bahamut,bilibili",
     GROUP_MINUTE: "0",
     DANMU_LIMIT: "0",
     DANMU_SIMPLIFIED_TRADITIONAL: "default",
@@ -7573,6 +8249,8 @@ async function searchExtraServer(source, keyword) {
           id: String(rawId)
         }),
         animeTitle: `${title} - ${source.title}`,
+        _searchTitle: title,
+        _searchAliases: Array.isArray(item.aliases) ? item.aliases.slice(0, 12) : [],
         type: item.typeDescription || item.type || "",
         year: item.startDate ? String(item.startDate).slice(0, 4) : item.year ? String(item.year) : "",
         imageUrl: item.imageUrl || "",
@@ -7709,11 +8387,67 @@ function buildSearchQueryMeta(keyword, seasonHint) {
   return { baseNorm: normalizeMatchText(baseText) || normalizeMatchText(raw), season: season === null || season === void 0 ? null : season };
 }
 __name(buildSearchQueryMeta, "buildSearchQueryMeta");
+function cleanTitleDecorationsForLocalMatch(value) {
+  let text = cleanHtmlText(value).trim();
+  for (let index = 0; index < 4; index++) {
+    let next = text.replace(SOURCE_SUFFIX_PATTERN, "").replace(/\s*【[^】]*】\s*$/, "").replace(/\s*-\s*补充源\d*$/, "").trim();
+    if (next === text) break;
+    text = next;
+  }
+  return text;
+}
+__name(cleanTitleDecorationsForLocalMatch, "cleanTitleDecorationsForLocalMatch");
 function getTitleSeasonMeta(title) {
-  let raw = String(title || "").trim(), parsed = extractSeasonNumberFromAnimeTitle(raw), base = parsed && parsed.baseTitle ? normalizeMatchText(parsed.baseTitle) : "";
+  let raw = cleanTitleDecorationsForLocalMatch(title), parsed = extractSeasonNumberFromAnimeTitle(raw), base = parsed && parsed.baseTitle ? normalizeMatchText(parsed.baseTitle) : "";
   return base ? { baseNorm: base, season: parsed.season === void 0 ? null : parsed.season } : { baseNorm: normalizeMatchText(raw), season: null };
 }
 __name(getTitleSeasonMeta, "getTitleSeasonMeta");
+function extractArcTitleInfo(text, seriesText) {
+  let raw = cleanHtmlText(text || "").trim();
+  if (!raw) return null;
+  let series = cleanHtmlText(seriesText || "").trim();
+  if (series && raw.startsWith(series)) raw = raw.slice(series.length).trim();
+  let hadEpisodeMarker = /第\s*\d+\s*[集话話回期]/.test(raw);
+  hadEpisodeMarker && (raw = raw.replace(/第\s*\d+\s*[集话話回期]/g, " "));
+  raw = raw.replace(/^\s*[-—–·:：|]\s*/, "").trim();
+  let localEpisode = null, tailMatch = raw.match(/(?:^|[\s\-_—–·:：|])(?:EP?|Episode)?\s*(\d{1,4})\s*$/i);
+  if (tailMatch) {
+    localEpisode = parseInt(tailMatch[1], 10), raw = raw.slice(0, tailMatch.index).trim();
+  } else {
+    let gluedMatch = raw.match(/^(.*?[\u4e00-\u9fff\u3040-\u30ff])(\d{1,4})$/);
+    gluedMatch && (localEpisode = parseInt(gluedMatch[2], 10), raw = gluedMatch[1].trim());
+  }
+  raw = raw.replace(/[\s\-_—–·:：|]+$/, "").trim();
+  let arcNorm = normalizeMatchText(raw);
+  return !arcNorm || /^\d+$/.test(arcNorm) ? null : { arcNorm, raw, hadEpisodeMarker, localEpisode };
+}
+__name(extractArcTitleInfo, "extractArcTitleInfo");
+function buildLocalMatchQueryMeta(queryInfo, params, keyword) {
+  let result = { ...queryInfo, seriesNorm: "", arcNorm: "", combinedNorm: "", arcEpisode: null }, paramsObj = params || {}, seriesText = cleanHtmlText(paramsObj.seriesName || "").trim(), seriesMeta = seriesText ? buildSearchQueryMeta(seriesText, paramsObj.season) : null, seriesNorm = seriesMeta && seriesMeta.baseNorm || "";
+  if (!seriesNorm) {
+    let prefixMatch = String(keyword || "").trim().match(/^(.*?)\s*第\s*\d+\s*[集话話回期]/);
+    prefixMatch && prefixMatch[1] && (seriesNorm = normalizeMatchText(stripSeasonSuffixForSearch(prefixMatch[1])));
+  }
+  result.seriesNorm = seriesNorm;
+  let episodeName = cleanHtmlText(paramsObj.episodeName || "").trim(), titleText = cleanHtmlText(paramsObj.title || "").trim(), rawQuery = cleanHtmlText(keyword || "").trim(), candidates = [];
+  episodeName && candidates.push({ text: episodeName, explicitEpisode: true });
+  titleText && titleText !== episodeName && titleText !== seriesText && candidates.push({ text: titleText, explicitEpisode: true });
+  rawQuery && rawQuery !== titleText && rawQuery !== seriesText && rawQuery !== episodeName && candidates.push({ text: rawQuery, explicitEpisode: false });
+  for (let candidate of candidates) {
+    let hasEpisodeMarker = /第\s*\d+\s*[集话話回期]|(?:^|\s)EP?\s*\d+/i.test(candidate.text);
+    if (!candidate.explicitEpisode && !hasEpisodeMarker) continue;
+    let arc = extractArcTitleInfo(candidate.text, seriesText);
+    if (!arc) continue;
+    let arcNorm = arc.arcNorm;
+    if (seriesNorm && arcNorm.startsWith(seriesNorm) && arcNorm.length > seriesNorm.length)
+      arcNorm = arcNorm.slice(seriesNorm.length);
+    if (!arcNorm || arcNorm.length < 2 || /^(?:第\d+[季期部]|s\d+|season\d+|part\d+)$/i.test(arcNorm)) continue;
+    result.arcNorm = arcNorm, result.combinedNorm = seriesNorm ? `${seriesNorm}${arcNorm}` : arcNorm, result.arcEpisode = arc.localEpisode || null;
+    break;
+  }
+  return result;
+}
+__name(buildLocalMatchQueryMeta, "buildLocalMatchQueryMeta");
 function isRawRelevant(sourceKey, raw, keyword, queryInfo) {
   let info = queryInfo || buildSearchQueryMeta(keyword), query = info.baseNorm;
   if (!query) return false;
@@ -7750,13 +8484,23 @@ function hasCachedSearchAnimes(entry) {
   return !!(entry && entry.value && Array.isArray(entry.value.animes) && entry.value.animes.length > 0);
 }
 __name(hasCachedSearchAnimes, "hasCachedSearchAnimes");
+var BUILTIN_SOURCE_SWITCH_PARAM = { bilibili: "bilibiliEnabled", bahamut: "bahamutEnabled" };
+function isBuiltinSourceEnabled(params, sourceKey) {
+  let paramKey = BUILTIN_SOURCE_SWITCH_PARAM[sourceKey];
+  return !paramKey || isExtraServerEnabled(params && params[paramKey]);
+}
+__name(isBuiltinSourceEnabled, "isBuiltinSourceEnabled");
+function getEnabledBuiltinSourceKeys(params) {
+  return Object.keys(SOURCE_DEFS).filter((sourceKey) => isBuiltinSourceEnabled(params, sourceKey));
+}
+__name(getEnabledBuiltinSourceKeys, "getEnabledBuiltinSourceKeys");
 async function searchBuiltinInternal(keyword, options = {}) {
   ensureGlobals();
-  let queryKey = options.queryKey || normalizeMatchText(keyword) || keyword.toLowerCase(), queryMeta = buildSearchQueryMeta(keyword, options.season), sourceCache = options.sourceCache || {}, metaMap = {}, freshSources = {}, previousTimeout = globalThis.__REX_HTTP_TIMEOUT_SECONDS__;
+  let queryKey = options.queryKey || normalizeMatchText(keyword) || keyword.toLowerCase(), queryMeta = buildSearchQueryMeta(keyword, options.season), sourceCache = options.sourceCache || {}, metaMap = {}, freshSources = {}, sourceKeys = Array.isArray(options.sourceKeys) ? options.sourceKeys : Object.keys(SOURCE_DEFS), previousTimeout = globalThis.__REX_HTTP_TIMEOUT_SECONDS__;
   previousTimeout === void 0 && (globalThis.__REX_HTTP_TIMEOUT_SECONDS__ = 8);
   let perSource;
   try {
-    perSource = await Promise.all(Object.keys(SOURCE_DEFS).map(async (sourceKey) => {
+    perSource = await Promise.all(sourceKeys.map(async (sourceKey) => {
       let def = SOURCE_DEFS[sourceKey], cacheEntry = sourceCache[getBuiltinSourceSearchCacheKey(queryKey, sourceKey)];
       if (hasCachedSearchAnimes(cacheEntry))
         return cacheEntry.value.metaMap && typeof cacheEntry.value.metaMap == "object" && Object.assign(metaMap, cacheEntry.value.metaMap), cacheEntry.value.animes;
@@ -7782,7 +8526,11 @@ async function searchBuiltinInternal(keyword, options = {}) {
             imageUrl,
             episodeCount: episodeCount == null ? void 0 : Number(episodeCount) || void 0,
             source: sourceKey,
-            _score: scoreSearchTitle(title, keyword, queryMeta)
+            _score: scoreSearchTitle(title, keyword, queryMeta),
+            _searchTitle: title,
+            _searchType: type,
+            _searchYear: year ? String(year) : "",
+            _searchAliases: Array.isArray(raw.aliases) ? raw.aliases.slice(0, 12) : []
           }), out.length >= 12) break;
         }
         return out.length > 0 && (freshSources[sourceKey] = { animes: out, metaMap: sourceMeta }), out;
@@ -7838,7 +8586,7 @@ async function getBuiltinDetail(animeId, params) {
   if (!meta) {
     let retryQuery = String(params && (params.seriesName || params.title || params.animeTitle) || "").trim();
     if (retryQuery) {
-      let result = await searchBuiltinInternal(retryQuery);
+      let result = await searchBuiltinInternal(retryQuery, { sourceKeys: getEnabledBuiltinSourceKeys(params) });
       Object.assign(map, result.metaMap), await saveMetaMap(map), meta = result.metaMap[animeId] || map[animeId] || null;
     }
   }
@@ -7994,10 +8742,433 @@ function getSegmentsForRange(state, rangeStart, rangeEnd) {
   });
 }
 __name(getSegmentsForRange, "getSegmentsForRange");
+var BILI_LOGIN_PENDING_KEY = "rex-danmu:bilibiliLoginPending", BILI_LOGIN_COOKIE_KEY = "rex-danmu:bilibiliCookie";
+function biliCookieOf(params) {
+  let cookie = params && params.bilibiliCookie ? String(params.bilibiliCookie).trim() : "";
+  if (!cookie) {
+    let stored = Widget.storage.get(BILI_LOGIN_COOKIE_KEY);
+    cookie = stored ? String(stored).trim() : "";
+  }
+  return cookie;
+}
+__name(biliCookieOf, "biliCookieOf");
+function applyBilibiliCookie(params) {
+  ensureGlobals();
+  try {
+    globals.bilibliCookie = biliCookieOf(params);
+  } catch (error) {
+    log("warn", `[bilibili] 设置 Cookie 失败: ${error && error.message || error}`);
+  }
+  return globals.bilibliCookie;
+}
+__name(applyBilibiliCookie, "applyBilibiliCookie");
+function biliMergeCookies() {
+  let map = {};
+  for (let i2 = 0; i2 < arguments.length; i2++) {
+    let raw = arguments[i2];
+    if (!raw) continue;
+    let arr = Array.isArray(raw) ? raw : String(raw).split(/[\n,](?=\s*[A-Za-z0-9_\-]+=)/);
+    for (let j = 0; j < arr.length; j++) {
+      let first = String(arr[j] || "").split(";")[0].trim(), eq = first.indexOf("=");
+      if (eq <= 0) continue;
+      let name = first.slice(0, eq).trim();
+      if (!name || /^(path|domain|expires|max-age|secure|httponly|samesite)$/i.test(name)) continue;
+      map[name] = first.slice(eq + 1).trim();
+    }
+  }
+  let pairs = [];
+  for (let key in map)
+    Object.prototype.hasOwnProperty.call(map, key) && pairs.push(key + "=" + map[key]);
+  return pairs.join("; ");
+}
+__name(biliMergeCookies, "biliMergeCookies");
+function biliHeaderOf(res, name) {
+  let headers = res && res.headers;
+  if (!headers) return "";
+  if (typeof headers.get === "function") {
+    let value = headers.get(name);
+    return value ? String(value) : "";
+  }
+  let target = String(name).toLowerCase();
+  for (let key of Object.keys(headers)) {
+    if (String(key).toLowerCase() === target) {
+      let value = headers[key];
+      return Array.isArray(value) ? value.join("\n") : String(value == null ? "" : value);
+    }
+  }
+  return "";
+}
+__name(biliHeaderOf, "biliHeaderOf");
+function biliParseJson(data) {
+  if (typeof data == "string") {
+    if (!data.length) return null;
+    try {
+      return JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  return data && typeof data == "object" ? data : null;
+}
+__name(biliParseJson, "biliParseJson");
+function biliReadPendingLogin() {
+  let raw = Widget.storage.get(BILI_LOGIN_PENDING_KEY);
+  if (!raw) return null;
+  if (typeof raw == "string") {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  return typeof raw == "object" ? raw : null;
+}
+__name(biliReadPendingLogin, "biliReadPendingLogin");
+function biliCookiesFromUrl(rawUrl) {
+  try {
+    let query = String(rawUrl || "").split("#")[0].split("?")[1] || "", out = [];
+    for (let part of query.split("&")) {
+      if (!part) continue;
+      let index = part.indexOf("="), key = decodeURIComponent(index >= 0 ? part.slice(0, index) : part), value = index >= 0 ? part.slice(index + 1) : "";
+      // Cookie 值保留原始 URL 编码（SESSDATA 里的 %2C 不能解码）
+      if (/^(SESSDATA|bili_jct|DedeUserID|DedeUserID__ckMd5|sid|buvid3)$/.test(key) && value)
+        out.push(key + "=" + value);
+    }
+    return out.join("; ");
+  } catch {
+    return "";
+  }
+}
+__name(biliCookiesFromUrl, "biliCookiesFromUrl");
+function biliAuthHeaders(cookie) {
+  let headers = {
+    "User-Agent": BILIBILI_WEB_UA,
+    "Referer": BILIBILI_WEB_REFERER
+  };
+  return cookie && (headers.Cookie = cookie), headers;
+}
+__name(biliAuthHeaders, "biliAuthHeaders");
+async function biliNavInfo(cookie) {
+  try {
+    let res = await httpGet("https://api.bilibili.com/x/web-interface/nav", {
+      headers: biliAuthHeaders(cookie)
+    }), data = biliParseJson(res && res.data);
+    return data && data.data && typeof data.data == "object" ? data.data : {};
+  } catch {
+    return {};
+  }
+}
+__name(biliNavInfo, "biliNavInfo");
+async function biliFetchQr() {
+  let res = await httpGet("https://passport.bilibili.com/x/passport-login/web/qrcode/generate", {
+    headers: {
+      "User-Agent": BILIBILI_WEB_UA,
+      "Referer": BILIBILI_WEB_REFERER
+    }
+  }), body = biliParseJson(res && res.data), data = body && body.data;
+  if (!body || body.code !== 0 || !data || !data.qrcode_key || !data.url)
+    throw new Error("获取B站登录二维码失败：" + (body && (body.message || body.code) || "接口返回异常"));
+  return {
+    qrcodeKey: data.qrcode_key,
+    qrUrl: data.url,
+    expireAt: Date.now() + 18e4,
+    cookies: biliMergeCookies(biliHeaderOf(res, "set-cookie"))
+  };
+}
+__name(biliFetchQr, "biliFetchQr");
+async function biliCheckQr() {
+  let pending = biliReadPendingLogin();
+  if (!pending || !pending.qrcodeKey) return { status: "none" };
+  if (pending.expireAt && Date.now() > pending.expireAt) return { status: "expired" };
+  let res = await httpGet("https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=" + encodeURIComponent(pending.qrcodeKey), {
+    headers: biliAuthHeaders(biliMergeCookies(pending.cookies))
+  }), body = biliParseJson(res && res.data), data = body && body.data;
+  if (!body || body.code !== 0 || !data)
+    throw new Error("检查B站扫码状态返回异常");
+  let code = Number(data.code);
+  if (code === 0) {
+    let merged = biliMergeCookies(pending.cookies, biliHeaderOf(res, "set-cookie"), biliCookiesFromUrl(data.url)), hasSession = /(?:^|;\s*)SESSDATA=/.test(merged);
+    if (hasSession) {
+      Widget.storage.set(BILI_LOGIN_COOKIE_KEY, merged), Widget.storage.remove(BILI_LOGIN_PENDING_KEY);
+      return { status: "success", cookie: merged };
+    }
+    return { status: "confirmed_no_cookie" };
+  }
+  if (code === 86090) return { status: "scanned" };
+  if (code === 86038) return { status: "expired" };
+  return { status: "waiting" };
+}
+__name(biliCheckQr, "biliCheckQr");
+async function openBilibiliLogin() {
+  let qr = await biliFetchQr();
+  Widget.storage.set(BILI_LOGIN_PENDING_KEY, JSON.stringify(qr));
+  let qrPage = "https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=" + encodeURIComponent(qr.qrUrl);
+  await Widget.openWebView({ url: qrPage, title: "B站扫码登录" });
+  let state = null;
+  try {
+    state = await biliCheckQr();
+  } catch (error) {
+  }
+  if (state && state.status === "success")
+    return { globalParams: { bilibiliCookie: state.cookie }, refresh: true, message: "登录成功，已自动保存B站 Cookie" };
+  if (state && state.status === "scanned")
+    return { message: "已扫码，请在B站 App 里点确认，然后点「检查B站登录状态」" };
+  if (state && state.status === "expired") {
+    Widget.storage.remove(BILI_LOGIN_PENDING_KEY);
+    return { message: "二维码已过期，请重新点「登录B站」" };
+  }
+  return { message: "用B站 App 扫码并确认后，点「检查B站登录状态」" };
+}
+__name(openBilibiliLogin, "openBilibiliLogin");
+async function checkBilibiliLogin(params) {
+  let state = null;
+  try {
+    state = await biliCheckQr();
+  } catch (error) {
+    let msg = "检查扫码状态失败：" + (error && error.message || error);
+    await Widget.alert("登录状态", msg);
+    return { message: msg };
+  }
+  if (state.status === "success") {
+    await Widget.alert("登录状态", "登录成功，B站 Cookie 已保存");
+    return { globalParams: { bilibiliCookie: state.cookie }, refresh: true, message: "登录成功，B站 Cookie 已保存" };
+  }
+  if (state.status === "scanned") {
+    await Widget.alert("登录状态", "已扫码，请在B站 App 里点确认登录，然后再检查一次");
+    return { message: "已扫码，等待手机确认" };
+  }
+  if (state.status === "expired") {
+    Widget.storage.remove(BILI_LOGIN_PENDING_KEY);
+    await Widget.alert("登录状态", "二维码已过期，请重新点「登录B站」");
+    return { message: "二维码已过期" };
+  }
+  if (state.status === "confirmed_no_cookie") {
+    Widget.storage.remove(BILI_LOGIN_PENDING_KEY);
+    await Widget.alert("登录状态", "B站已确认登录，但模块没有拿到 SESSDATA，请重新扫码或手动粘贴完整 Cookie");
+    return { message: "未拿到 SESSDATA" };
+  }
+  if (state.status === "waiting") {
+    await Widget.alert("登录状态", "还没有扫码确认，请先点「登录B站」用B站 App 扫码");
+    return { message: "等待扫码" };
+  }
+  let cookie = biliCookieOf(params || {});
+  if (cookie) {
+    let info = await biliNavInfo(cookie);
+    if (info.isLogin) {
+      Widget.storage.set(BILI_LOGIN_COOKIE_KEY, cookie);
+      let name = info.uname ? "：" + info.uname : "";
+      await Widget.alert("登录状态", "当前已登录B站" + name);
+      return { message: "已登录B站" + name };
+    }
+    await Widget.alert("登录状态", "当前 B站 Cookie 无效或已过期，请重新点「登录B站」扫码");
+    return { message: "B站 Cookie 已失效" };
+  }
+  await Widget.alert("登录状态", "还没有登录B站，请先点「登录B站」扫码");
+  return { message: "未登录" };
+}
+__name(checkBilibiliLogin, "checkBilibiliLogin");
+async function logoutBilibili() {
+  Widget.storage.remove(BILI_LOGIN_COOKIE_KEY), Widget.storage.remove(BILI_LOGIN_PENDING_KEY);
+  return { globalParams: { bilibiliCookie: "" }, refresh: true, message: "已退出B站登录" };
+}
+__name(logoutBilibili, "logoutBilibili");
+
+function isLocalMovieType(type) {
+  return /电影|movie|剧场版/i.test(String(type || ""));
+}
+__name(isLocalMovieType, "isLocalMovieType");
+function normalizeMovieTitleForAuto(text) {
+  return normalizeMatchText(String(text || "").replace(/[（(]\s*(?:19|20)\d{2}\s*[）)]/g, "").replace(/\b(?:19|20)\d{2}\b/g, ""));
+}
+__name(normalizeMovieTitleForAuto, "normalizeMovieTitleForAuto");
+function getLocalSearchCandidateTitles(anime, metaCache) {
+  let titles = [], seen = /* @__PURE__ */ new Set(), add = /* @__PURE__ */ __name((value) => {
+    if (typeof value != "string") return;
+    let text = value.trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text), titles.push(text);
+  }, "add");
+  add(anime && anime._searchTitle);
+  let meta = anime && metaCache && metaCache[anime.animeId];
+  if (meta && meta.raw && typeof meta.raw == "object") {
+    try {
+      add(getRawTitle(meta.s, meta.raw));
+    } catch {
+    }
+    if (Array.isArray(meta.raw.aliases))
+      meta.raw.aliases.forEach(add);
+  }
+  if (anime && Array.isArray(anime._searchAliases))
+    anime._searchAliases.forEach(add);
+  if (titles.length === 0) {
+    let fallback = cleanTitleDecorationsForLocalMatch(String(anime && anime.animeTitle || "").replace(/\s+·\s+[^·]+$/, "").trim());
+    add(fallback);
+  }
+  return titles;
+}
+__name(getLocalSearchCandidateTitles, "getLocalSearchCandidateTitles");
+function getLocalTargetEpisode(params, queryInfo) {
+  let episode = Number.parseInt(String((params && params.episode) ?? "").trim(), 10);
+  if (Number.isFinite(episode) && episode > 0) return episode;
+  let arcEpisode = Number.parseInt(String(queryInfo && queryInfo.arcEpisode != null ? queryInfo.arcEpisode : ""), 10);
+  if (Number.isFinite(arcEpisode) && arcEpisode > 0) return arcEpisode;
+  return String(params && params.type || "").toLowerCase() === "movie" ? 1 : null;
+}
+__name(getLocalTargetEpisode, "getLocalTargetEpisode");
+function isLocalArcCandidateMatch(baseNorm, queryInfo) {
+  let arcNorm = queryInfo && queryInfo.arcNorm;
+  if (!arcNorm || arcNorm.length < 2) return false;
+  if (baseNorm === arcNorm || queryInfo.combinedNorm && baseNorm === queryInfo.combinedNorm) return true;
+  return arcNorm.length >= 3 && baseNorm.includes(arcNorm);
+}
+__name(isLocalArcCandidateMatch, "isLocalArcCandidateMatch");
+function scoreLocalAutoCandidate(anime, index, params, queryInfo, metaCache, movieKey) {
+  if (!anime || !anime.animeId || !queryInfo || !queryInfo.baseNorm) return null;
+  let paramsType = String(params && params.type || "").toLowerCase(), candidateType = String(anime._searchType || anime.type || ""), matched = null, matchedPriority = -1;
+  for (let title of getLocalSearchCandidateTitles(anime, metaCache)) {
+    let parsed = getTitleSeasonMeta(title);
+    if (!parsed) continue;
+    let exactBase = parsed.baseNorm === queryInfo.baseNorm, arcHit = paramsType !== "movie" && isLocalArcCandidateMatch(parsed.baseNorm, queryInfo), extendedTitleHit = paramsType !== "movie" && exactBase && !!(queryInfo.seriesNorm && queryInfo.baseNorm !== queryInfo.seriesNorm), specificHit = arcHit || extendedTitleHit;
+    if (paramsType === "movie") {
+      if (!movieKey || normalizeMovieTitleForAuto(cleanTitleDecorationsForLocalMatch(title)) !== movieKey) continue;
+    } else if (!specificHit && !exactBase) continue;
+    let season = parsed.season === null || parsed.season === void 0 ? 1 : parsed.season;
+    if (!specificHit && queryInfo.season !== null && queryInfo.season !== void 0 && season !== queryInfo.season) continue;
+    let priority = (arcHit ? 4 : extendedTitleHit ? 3 : 0) + (parsed.baseNorm === (queryInfo.combinedNorm || queryInfo.baseNorm) ? 2 : 1);
+    if (priority > matchedPriority)
+      matched = { parsed, arcHit: specificHit, season }, matchedPriority = priority;
+  }
+  if (!matched) return null;
+  let score = 100, movie = isLocalMovieType(candidateType), episodeCount = Number(anime.episodeCount), requestedEpisode = Number(params && params.episode);
+  if (matched.arcHit) score += 30;
+  if (paramsType === "movie") {
+    if (!movie && Number.isFinite(episodeCount) && episodeCount > 1) return null;
+    score += movie ? 15 : -5;
+  } else if (paramsType === "tv") {
+    if (movie) score -= 10;
+    else score += 3;
+  }
+  if (!matched.arcHit && Number.isFinite(requestedEpisode) && requestedEpisode > 0 && Number.isFinite(episodeCount) && episodeCount > 0 && episodeCount < requestedEpisode)
+    return null;
+  let sourceRank = Object.keys(SOURCE_DEFS).indexOf(anime.source);
+  sourceRank < 0 && (sourceRank = 50 + index);
+  return {
+    anime,
+    index,
+    score,
+    baseNorm: matched.parsed.baseNorm,
+    matchedByArc: matched.arcHit,
+    seasonKey: matched.season,
+    year: String(anime._searchYear || anime.year || "").trim(),
+    typeGroup: movie ? "movie" : "tv",
+    sourceRank
+  };
+}
+__name(scoreLocalAutoCandidate, "scoreLocalAutoCandidate");
+function resolveLocalAutoMatch(animes, params, queryInfo, metaCache) {
+  let scored = [], movieKey = normalizeMovieTitleForAuto(params && (params.title || params.seriesName || params.keyword) || "");
+  for (let index = 0; index < animes.length; index++) {
+    let item = scoreLocalAutoCandidate(animes[index], index, params, queryInfo, metaCache, movieKey);
+    item && scored.push(item);
+  }
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.score - a.score || a.sourceRank - b.sourceRank || a.index - b.index);
+  let top = scored[0], tied = scored.filter((item) => item.score === top.score), equivalent = /* @__PURE__ */ __name((a, b) => a.baseNorm === b.baseNorm && a.seasonKey === b.seasonKey && a.typeGroup === b.typeGroup && (a.typeGroup === "movie" || !a.year || !b.year || a.year === b.year), "equivalent");
+  if (!tied.every((item) => item === top || equivalent(item, top))) return null;
+  return {
+    best: top,
+    targetEpisode: getLocalTargetEpisode(params, queryInfo),
+    arcMatched: !!top.matchedByArc,
+    arcEpisode: queryInfo.arcEpisode || null,
+    season: top.matchedByArc ? null : queryInfo.season
+  };
+}
+__name(resolveLocalAutoMatch, "resolveLocalAutoMatch");
+function buildLocalMatchedEpisode(anime, queryInfo, targetEpisode, altEpisode) {
+  if (!anime || !anime.animeId || !(targetEpisode > 0)) return null;
+  let token = encodeToken(AUTO_EPISODE_PREFIX, {
+    a: anime.animeId,
+    s: anime.source,
+    se: queryInfo && queryInfo.season !== null && queryInfo.season !== void 0 ? queryInfo.season : null,
+    ep: targetEpisode,
+    alt: altEpisode > 0 && altEpisode !== targetEpisode ? altEpisode : null,
+    arc: queryInfo && queryInfo.arcNorm || ""
+  });
+  return {
+    episodeId: token,
+    episodeTitle: `第${targetEpisode}集`,
+    episodeNumber: String(targetEpisode)
+  };
+}
+__name(buildLocalMatchedEpisode, "buildLocalMatchedEpisode");
+function findEpisodeByNumber(list, number) {
+  return number > 0 ? list.find((episode) => episode && /^\d+$/.test(String(episode.episodeNumber || "")) && Number(episode.episodeNumber) === number) || null : null;
+}
+__name(findEpisodeByNumber, "findEpisodeByNumber");
+function findEpisodeByArcTitle(list, queryInfo, localEpisode) {
+  let arcNorm = queryInfo && queryInfo.arcNorm;
+  if (!arcNorm || arcNorm.length < 2) return null;
+  if (localEpisode <= 0)
+    return list.find((episode) => episode && episode.episodeId && normalizeMatchText(episode.episodeTitle).includes(arcNorm)) || null;
+  let padded = String(localEpisode).padStart(2, "0");
+  return list.find((episode) => {
+    if (!episode || !episode.episodeId) return false;
+    let titleNorm = normalizeMatchText(episode.episodeTitle);
+    return titleNorm.includes(arcNorm) && (titleNorm.includes(padded) || titleNorm.includes(String(localEpisode)));
+  }) || null;
+}
+__name(findEpisodeByArcTitle, "findEpisodeByArcTitle");
+async function findLocalMatchedEpisode(anime, queryInfo, params, targetEpisode, altEpisode) {
+  if (!anime || !anime.animeId || !(targetEpisode > 0)) return null;
+  try {
+    let episodes = await getDetailById({
+      ...(params || {}),
+      animeId: anime.animeId,
+      season: queryInfo && queryInfo.season !== null && queryInfo.season !== void 0 ? queryInfo.season : ""
+    }), list = Array.isArray(episodes) ? episodes : [], target = findEpisodeByNumber(list, targetEpisode) || findEpisodeByNumber(list, altEpisode) || findEpisodeByArcTitle(list, queryInfo, altEpisode || targetEpisode);
+    if (target && target.episodeId)
+      return {
+        episodeId: target.episodeId,
+        episodeTitle: target.episodeTitle || `第${target.episodeNumber || targetEpisode}集`,
+        episodeNumber: String(target.episodeNumber || targetEpisode)
+      };
+  } catch (error) {
+    console.log(`[直连弹幕] 自动匹配预取分集失败: ${error && (error.message || error)}`);
+  }
+  return null;
+}
+__name(findLocalMatchedEpisode, "findLocalMatchedEpisode");
+async function resolveAutoEpisodeCommentId(commentId, params) {
+  if (typeof commentId != "string" || !commentId.startsWith(AUTO_EPISODE_PREFIX)) return commentId;
+  let cached = MEM_AUTO_IDS.get(commentId);
+  if (cached) return cached;
+  let token = decodeToken(AUTO_EPISODE_PREFIX, commentId);
+  if (!token || !token.a) throw new Error("无效的自动匹配分集 ID");
+  let targetEpisode = Number.parseInt(String(token.ep), 10), altEpisode = Number.parseInt(String(token.alt), 10), episodes = await getDetailById({
+    ...(params || {}),
+    animeId: token.a,
+    season: token.se !== null && token.se !== void 0 ? token.se : ""
+  }), list = Array.isArray(episodes) ? episodes : [], target = null;
+  target = targetEpisode > 0 ? findEpisodeByNumber(list, targetEpisode) : null;
+  !target && altEpisode > 0 && (target = findEpisodeByNumber(list, altEpisode));
+  !target && token.arc && (target = findEpisodeByArcTitle(list, { arcNorm: token.arc }, altEpisode || targetEpisode));
+  !target && !(targetEpisode > 0) && !(altEpisode > 0) && (target = findEpisodeByNumber(list, Number(list.find((episode) => episode && /^\d+$/.test(String(episode.episodeNumber || "")) && Number(episode.episodeNumber) > 0)?.episodeNumber)) || list[0] || null);
+  if (!target || !target.episodeId) throw new Error(`未找到自动匹配的第${targetEpisode > 0 ? targetEpisode : altEpisode > 0 ? altEpisode : 1}集`);
+  let resolved = target.episodeId;
+  MEM_AUTO_IDS.set(commentId, resolved);
+  if (MEM_AUTO_IDS.size > 32) {
+    let oldest = Array.from(MEM_AUTO_IDS.keys())[0];
+    oldest !== commentId && MEM_AUTO_IDS.delete(oldest);
+  }
+  return resolved;
+}
+__name(resolveAutoEpisodeCommentId, "resolveAutoEpisodeCommentId");
+
 async function searchDanmu(params) {
+  applyBilibiliCookie(params);
   let query = String(params && (params.title || params.seriesName || params.keyword) || "").trim();
   if (!query) return { animes: [] };
-  let queryMeta = buildSearchQueryMeta(query, params && params.season), queryKey = `${normalizeMatchText(query) || query.toLowerCase()}|s${queryMeta.season === null ? "any" : queryMeta.season}`, extraServers = isExtraServerEnabled(params && params.serverEnabled) ? getExtraServers(params && params.server) : [], sourceCache = await loadTtlCache(SEARCH_CACHE_KEY, MAX_SEARCH_CACHE, SEARCH_CACHE_TTL_MS), freshEntries = {}, builtinPromise = searchBuiltinInternal(query, { queryKey, sourceCache, season: queryMeta.season }).catch((error) => (console.log(`[直连弹幕] 内置源搜索失败: ${error && (error.message || error)}`), { animes: [], metaMap: {}, freshSources: {} })), extraPromises = extraServers.map(async (source) => {
+  let queryMeta = buildSearchQueryMeta(query, params && params.season), localQueryMeta = buildLocalMatchQueryMeta(queryMeta, params || {}, query), queryKey = `${normalizeMatchText(query) || query.toLowerCase()}|s${queryMeta.season === null ? "any" : queryMeta.season}`, enabledBuiltinSources = getEnabledBuiltinSourceKeys(params), extraServers = isExtraServerEnabled(params && params.serverEnabled) ? getExtraServers(params && params.server) : [], sourceCache = await loadTtlCache(SEARCH_CACHE_KEY, MAX_SEARCH_CACHE, SEARCH_CACHE_TTL_MS), freshEntries = {}, builtinPromise = searchBuiltinInternal(query, { queryKey, sourceCache, season: queryMeta.season, sourceKeys: enabledBuiltinSources }).catch((error) => (console.log(`[直连弹幕] 内置源搜索失败: ${error && (error.message || error)}`), { animes: [], metaMap: {}, freshSources: {} })), extraPromises = extraServers.map(async (source) => {
     let cacheKey = getExtraSourceSearchCacheKey(queryKey, source), cachedEntry = sourceCache[cacheKey];
     if (hasCachedSearchAnimes(cachedEntry)) return cachedEntry.value.animes;
     let group = await searchExtraServer(source, query);
@@ -8017,14 +9188,28 @@ async function searchDanmu(params) {
   metaChanged && await saveMetaMap(metaCache);
   let all = [...builtinResult.animes || []];
   for (let group of extraGroups) all.push(...group);
-  let ordered = all.map((anime, index) => ({ anime, index })).sort((a, b) => (b.anime._score || 0) - (a.anime._score || 0) || a.index - b.index).map((item) => {
-    let { _score, ...anime } = item.anime;
-    return anime;
+  let sorted = all.map((anime, index) => ({ anime, index })).sort((a, b) => (b.anime._score || 0) - (a.anime._score || 0) || a.index - b.index).map((item) => item.anime), visible = filterAnimes(sorted, params && params.searchBlockKeywords), localMatch = resolveLocalAutoMatch(visible, params || {}, localQueryMeta, metaCache), hostTakesHint = String(params && params.rexDanmuMatchHint || "") === "1", matchedEpisode = null;
+  if (localMatch && localMatch.best) {
+    let best = localMatch.best.anime;
+    if (hostTakesHint && localMatch.targetEpisode > 0) {
+      let matchMeta = { ...localQueryMeta, season: localMatch.season }, altEpisode = localMatch.arcMatched && localMatch.arcEpisode > 0 && localMatch.arcEpisode !== localMatch.targetEpisode ? localMatch.arcEpisode : null;
+      matchedEpisode = await findLocalMatchedEpisode(best, matchMeta, params || {}, localMatch.targetEpisode, altEpisode) || buildLocalMatchedEpisode(best, matchMeta, localMatch.targetEpisode, altEpisode);
+      visible = [best, ...visible.filter((item) => item !== best)];
+      console.log(`[直连弹幕] 本地自动匹配命中: ${best.animeTitle}${localMatch.arcMatched ? "（篇名命中）" : ""}`);
+    } else {
+      visible = [best];
+      console.log(`[直连弹幕] 本地自动匹配命中并单条返回: ${best.animeTitle}${localMatch.arcMatched ? "（篇名命中）" : ""}`);
+    }
+  }
+  let ordered = visible.map((item) => {
+    let { _score, _searchTitle, _searchType, _searchYear, _searchAliases, ...anime } = item;
+    return matchedEpisode && item === visible[0] ? { ...anime, matchedEpisode } : anime;
   });
-  return { animes: filterAnimes(ordered, params && params.searchBlockKeywords) };
+  return { animes: ordered };
 }
 __name(searchDanmu, "searchDanmu");
 async function getDetailById(params) {
+  applyBilibiliCookie(params);
   let animeId = params && params.animeId;
   if (!animeId) throw new Error("缺少 animeId");
   let rawSeason = params && params.season, parsedSeason = rawSeason === void 0 || rawSeason === null || String(rawSeason).trim() === "" ? null : Number.parseInt(String(rawSeason), 10);
@@ -8036,9 +9221,11 @@ async function getDetailById(params) {
 }
 __name(getDetailById, "getDetailById");
 async function getCommentsById(params) {
+  applyBilibiliCookie(params);
   let commentId = params && params.commentId;
   if (commentId == null || commentId === "")
     throw new Error("缺少 commentId");
+  commentId = await resolveAutoEpisodeCommentId(commentId, params || {});
   let state = await ensureEpisodeState(commentId, params || {});
   if (state.wholeResponse) {
     let mergedWhole = mergeDuplicateMessages(state.whole || []), processed = processDanmuComments(mergedWhole, {
@@ -8057,9 +9244,11 @@ async function getCommentsById(params) {
 }
 __name(getCommentsById, "getCommentsById");
 async function getCommentsWithSegmentTime(params) {
+  applyBilibiliCookie(params);
   let commentId = params && (params.commentId ?? params.episodeId);
   if (commentId == null || commentId === "")
     throw new Error("缺少 commentId");
+  commentId = await resolveAutoEpisodeCommentId(commentId, params || {});
   let segmentTime = Math.max(0, Number(params && params.segmentTime) || 0), start = Math.floor(segmentTime / 30) * 30, end = start + 30, state = await ensureEpisodeState(commentId, params || {}), ownSource = isCustomEpisodeId(commentId), collected = [];
   if (state.custom || ownSource || !state.directory)
     collected = state.custom ? Array.isArray(state.ownComments) ? state.ownComments : [] : Array.isArray(state.ownComments) ? state.ownComments : state.whole && Array.isArray(state.whole.comments) ? state.whole.comments : [];
