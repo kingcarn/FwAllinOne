@@ -1,9 +1,9 @@
 var WidgetMetadata = {
   "id": "rex.danmu.makka.self",
   "title": "自用弹幕",
-  "version": "2.2.5",
+  "version": "2.2.7",
   "requiredVersion": "0.1.0",
-  "description": "自带腾讯、爱奇艺、优酷、芒果、巴哈、B站六个直连弹幕源，B站与巴哈弹幕源可独立开关；无需填写弹幕 API；支持按分集篇名本地自动匹配、B 站扫码登录、台湾繁简转换、颜色比例、弹幕屏蔽词、搜索结果屏蔽、数量上限；可选填写额外补充 API 获取内置源之外平台的弹幕。",
+  "description": "自带腾讯、爱奇艺、优酷、芒果、巴哈、B站、人人、韩剧TV八个直连弹幕源，B站、巴哈、人人、韩剧TV默认关闭并可在设置中独立开启；无需填写弹幕 API；支持按分集篇名本地自动匹配、B 站扫码登录、台湾繁简转换、颜色比例、弹幕屏蔽词、搜索结果屏蔽、数量上限；可选填写额外补充 API 获取内置源之外平台的弹幕。",
   "author": "𝙈𝙖𝙠𝙠𝙖𝙋𝙖𝙠𝙠𝙖",
   "site": "https://t.me/MakkaPakkaOvO",
   "iconurl": "https://assets.rexnow.tv/scripts/rex-icon.png",
@@ -16,6 +16,8 @@ var WidgetMetadata = {
       "启用额外补充 API": "Enable Extra API",
       "启用B站弹幕源": "Enable Bilibili Source",
       "启用巴哈弹幕源": "Enable Bahamut Source",
+      "启用人人弹幕源": "Enable Renren Source",
+      "启用韩剧TV弹幕源": "Enable Hanjutv Source",
       "开启": "On",
       "关闭": "Off",
       "额外补充 API（可选）": "Extra API (Optional)",
@@ -33,6 +35,8 @@ var WidgetMetadata = {
       "启用额外补充 API": "啟用額外補充 API",
       "启用B站弹幕源": "啟用B站彈幕源",
       "启用巴哈弹幕源": "啟用巴哈彈幕源",
+      "启用人人弹幕源": "啟用人人彈幕源",
+      "启用韩剧TV弹幕源": "啟用韓劇TV彈幕源",
       "开启": "開啟",
       "关闭": "關閉",
       "额外补充 API（可选）": "額外補充 API（可選）",
@@ -65,8 +69,8 @@ var WidgetMetadata = {
       "name": "bilibiliEnabled",
       "title": "启用B站弹幕源",
       "type": "enumeration",
-      "value": "on",
-      "description": "关闭后不搜索也不请求B站弹幕源，已缓存的B站结果也不会出现在搜索列表中；重新开启后恢复。",
+      "value": "off",
+      "description": "默认关闭。开启后会搜索并请求B站弹幕源；关闭时不搜索、不请求，已缓存的B站结果也不会出现在搜索列表中。",
       "enumOptions": [
         {
           "title": "开启",
@@ -82,8 +86,42 @@ var WidgetMetadata = {
       "name": "bahamutEnabled",
       "title": "启用巴哈弹幕源",
       "type": "enumeration",
-      "value": "on",
-      "description": "关闭后不搜索也不请求巴哈弹幕源，已缓存的巴哈结果也不会出现在搜索列表中；重新开启后恢复。",
+      "value": "off",
+      "description": "默认关闭。开启后会搜索并请求巴哈弹幕源；关闭时不搜索、不请求，已缓存的巴哈结果也不会出现在搜索列表中。",
+      "enumOptions": [
+        {
+          "title": "开启",
+          "value": "on"
+        },
+        {
+          "title": "关闭",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "renrenEnabled",
+      "title": "启用人人弹幕源",
+      "type": "enumeration",
+      "value": "off",
+      "description": "默认关闭。开启后会搜索并请求人人弹幕源；关闭时不搜索、不请求，已缓存的人人结果也不会出现在搜索列表中。",
+      "enumOptions": [
+        {
+          "title": "开启",
+          "value": "on"
+        },
+        {
+          "title": "关闭",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "hanjutvEnabled",
+      "title": "启用韩剧TV弹幕源",
+      "type": "enumeration",
+      "value": "off",
+      "description": "默认关闭。开启后会搜索并请求韩剧TV弹幕源；关闭时不搜索、不请求，已缓存的韩剧TV结果也不会出现在搜索列表中。",
       "enumOptions": [
         {
           "title": "开启",
@@ -106,7 +144,7 @@ var WidgetMetadata = {
         }
       ],
       "value": "",
-      "description": "模块已经自带腾讯、爱奇艺、优酷、芒果、巴哈、B站六个直连弹幕源，无需填写此处。只有在需要补充内置源之外平台的弹幕时，才填写兼容弹弹play接口的弹幕 API。每行一条，可写 名称,地址；只写地址时显示为「补充源」，不会显示域名。填好后是否启用由上方开关控制，关闭时配置保留但不会发起请求。"
+      "description": "模块已经自带腾讯、爱奇艺、优酷、芒果、巴哈、B站、人人、韩剧TV八个直连弹幕源，无需填写此处。只有在需要补充内置源之外平台的弹幕时，才填写兼容弹弹play接口的弹幕 API。每行一条，可写 名称,地址；只写地址时显示为「补充源」，不会显示域名。填好后是否启用由上方开关控制，关闭时配置保留但不会发起请求。"
     },
     {
       "name": "bilibiliCookie",
@@ -8084,17 +8122,689 @@ BilibiliSource.WBI_MIXIN_KEY_TABLE = [
   36, 20, 34, 44, 52
 ];
 
+// ===================== 人人 / 韩剧TV 直连源辅助（纯 JS 加密，不依赖 fetch/WebCrypto） =====================
+var _renren, _hanjutv;
+var NATIVE_DANMU_AES_SBOX = [
+  0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+  0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+  0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+  0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+  0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+  0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+  0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+  0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+  0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+  0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+  0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+  0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+  0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+  0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+  0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+  0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16
+], NATIVE_DANMU_AES_INV_SBOX = (() => {
+  let box = new Array(256);
+  for (let i = 0; i < 256; i++) box[NATIVE_DANMU_AES_SBOX[i]] = i;
+  return box;
+})(), NATIVE_DANMU_AES_RCON = [0, 1, 2, 4, 8, 16, 32, 64, 128, 27, 54],
+NATIVE_DANMU_B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+NATIVE_DANMU_UID_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function nativeDanmuUtf8Bytes(text) {
+  let str = String(text == null ? "" : text), bytes = [];
+  for (let i = 0; i < str.length; i++) {
+    let code = str.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+      let next = str.charCodeAt(++i);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        code = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+      } else i--;
+    }
+    if (code < 0x80) bytes.push(code);
+    else if (code < 0x800) bytes.push(0xc0 | code >> 6, 0x80 | code & 63);
+    else if (code < 0x10000) bytes.push(0xe0 | code >> 12, 0x80 | code >> 6 & 63, 0x80 | code & 63);
+    else bytes.push(0xf0 | code >> 18, 0x80 | code >> 12 & 63, 0x80 | code >> 6 & 63, 0x80 | code & 63);
+  }
+  return new Uint8Array(bytes);
+}
+function nativeDanmuUtf8String(bytes) {
+  let out = "", i = 0;
+  while (i < bytes.length) {
+    let b1 = bytes[i++];
+    if (b1 < 0x80) out += String.fromCharCode(b1);
+    else if (b1 >= 0xc0 && b1 < 0xe0) out += String.fromCharCode((b1 & 31) << 6 | bytes[i++] & 63);
+    else if (b1 >= 0xe0 && b1 < 0xf0) {
+      let b2 = bytes[i++], b3 = bytes[i++];
+      out += String.fromCharCode((b1 & 15) << 12 | (b2 & 63) << 6 | b3 & 63);
+    } else {
+      let b2 = bytes[i++], b3 = bytes[i++], b4 = bytes[i++], cp = ((b1 & 7) << 18 | (b2 & 63) << 12 | (b3 & 63) << 6 | b4 & 63) - 0x10000;
+      out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 1023));
+    }
+  }
+  return out;
+}
+function nativeDanmuBase64Encode(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    let a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+    out += NATIVE_DANMU_B64_CHARS[a >> 2] + NATIVE_DANMU_B64_CHARS[(a & 3) << 4 | (b === void 0 ? 0 : b >> 4)];
+    out += b === void 0 ? "==" : NATIVE_DANMU_B64_CHARS[(b & 15) << 2 | (c === void 0 ? 0 : c >> 6)] + (c === void 0 ? "=" : NATIVE_DANMU_B64_CHARS[c & 63]);
+  }
+  return out;
+}
+function nativeDanmuBase64Decode(b64) {
+  let clean = String(b64 || "").replace(/[^A-Za-z0-9+/=]/g, ""), out = [], buf = 0, bits = 0;
+  for (let i = 0; i < clean.length; i++) {
+    let ch = clean[i];
+    if (ch === "=") break;
+    let val = NATIVE_DANMU_B64_CHARS.indexOf(ch);
+    if (val < 0) continue;
+    buf = (buf << 6) | val, bits += 6;
+    if (bits >= 8) bits -= 8, out.push((buf >> bits) & 255);
+  }
+  return new Uint8Array(out);
+}
+function nativeDanmuMd5(text) {
+  let msg = nativeDanmuUtf8Bytes(text), bin = "";
+  for (let i = 0; i < msg.length; i++) bin += String.fromCharCode(msg[i]);
+  function rl(v, s) { return v << s | v >>> 32 - s; }
+  function add(x, y) {
+    let x4 = x & 0x40000000, y4 = y & 0x40000000, x8 = x & 0x80000000, y8 = y & 0x80000000, r = (x & 0x3fffffff) + (y & 0x3fffffff);
+    return x4 & y4 ? r ^ 0x80000000 ^ x8 ^ y8 : x4 | y4 ? r & 0x40000000 ? r ^ 0xc0000000 ^ x8 ^ y8 : r ^ 0x40000000 ^ x8 ^ y8 : r ^ x8 ^ y8;
+  }
+  let F = (x, y, z) => x & y | ~x & z, G = (x, y, z) => x & z | y & ~z, H = (x, y, z) => x ^ y ^ z, I = (x, y, z) => y ^ (x | ~z);
+  function FF(a, b, c, d, x, s, ac) { return a = add(a, add(add(F(b, c, d), x), ac)), add(rl(a, s), b); }
+  function GG(a, b, c, d, x, s, ac) { return a = add(a, add(add(G(b, c, d), x), ac)), add(rl(a, s), b); }
+  function HH(a, b, c, d, x, s, ac) { return a = add(a, add(add(H(b, c, d), x), ac)), add(rl(a, s), b); }
+  function II(a, b, c, d, x, s, ac) { return a = add(a, add(add(I(b, c, d), x), ac)), add(rl(a, s), b); }
+  let n = (bin.length + 8 >>> 6) + 1, words = new Array(n * 16).fill(0);
+  for (let i = 0; i < bin.length; i++) words[i >> 2] |= bin.charCodeAt(i) << (i % 4) * 8;
+  words[bin.length >> 2] |= 128 << (bin.length % 4) * 8, words[n * 16 - 2] = bin.length * 8;
+  let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+  for (let k = 0; k < words.length; k += 16) {
+    let AA = a, BB = b, CC = c, DD = d, x = words;
+    a = FF(a, b, c, d, x[k + 0], 7, 0xd76aa478), d = FF(d, a, b, c, x[k + 1], 12, 0xe8c7b756), c = FF(c, d, a, b, x[k + 2], 17, 0x242070db), b = FF(b, c, d, a, x[k + 3], 22, 0xc1bdceee);
+    a = FF(a, b, c, d, x[k + 4], 7, 0xf57c0faf), d = FF(d, a, b, c, x[k + 5], 12, 0x4787c62a), c = FF(c, d, a, b, x[k + 6], 17, 0xa8304613), b = FF(b, c, d, a, x[k + 7], 22, 0xfd469501);
+    a = FF(a, b, c, d, x[k + 8], 7, 0x698098d8), d = FF(d, a, b, c, x[k + 9], 12, 0x8b44f7af), c = FF(c, d, a, b, x[k + 10], 17, 0xffff5bb1), b = FF(b, c, d, a, x[k + 11], 22, 0x895cd7be);
+    a = FF(a, b, c, d, x[k + 12], 7, 0x6b901122), d = FF(d, a, b, c, x[k + 13], 12, 0xfd987193), c = FF(c, d, a, b, x[k + 14], 17, 0xa679438e), b = FF(b, c, d, a, x[k + 15], 22, 0x49b40821);
+    a = GG(a, b, c, d, x[k + 1], 5, 0xf61e2562), d = GG(d, a, b, c, x[k + 6], 9, 0xc040b340), c = GG(c, d, a, b, x[k + 11], 14, 0x265e5a51), b = GG(b, c, d, a, x[k + 0], 20, 0xe9b6c7aa);
+    a = GG(a, b, c, d, x[k + 5], 5, 0xd62f105d), d = GG(d, a, b, c, x[k + 10], 9, 0x02441453), c = GG(c, d, a, b, x[k + 15], 14, 0xd8a1e681), b = GG(b, c, d, a, x[k + 4], 20, 0xe7d3fbc8);
+    a = GG(a, b, c, d, x[k + 9], 5, 0x21e1cde6), d = GG(d, a, b, c, x[k + 14], 9, 0xc33707d6), c = GG(c, d, a, b, x[k + 3], 14, 0xf4d50d87), b = GG(b, c, d, a, x[k + 8], 20, 0x455a14ed);
+    a = GG(a, b, c, d, x[k + 13], 5, 0xa9e3e905), d = GG(d, a, b, c, x[k + 2], 9, 0xfcefa3f8), c = GG(c, d, a, b, x[k + 7], 14, 0x676f02d9), b = GG(b, c, d, a, x[k + 12], 20, 0x8d2a4c8a);
+    a = HH(a, b, c, d, x[k + 5], 4, 0xfffa3942), d = HH(d, a, b, c, x[k + 8], 11, 0x8771f681), c = HH(c, d, a, b, x[k + 11], 16, 0x6d9d6122), b = HH(b, c, d, a, x[k + 14], 23, 0xfde5380c);
+    a = HH(a, b, c, d, x[k + 1], 4, 0xa4beea44), d = HH(d, a, b, c, x[k + 4], 11, 0x4bdecfa9), c = HH(c, d, a, b, x[k + 7], 16, 0xf6bb4b60), b = HH(b, c, d, a, x[k + 10], 23, 0xbebfbc70);
+    a = HH(a, b, c, d, x[k + 13], 4, 0x289b7ec6), d = HH(d, a, b, c, x[k + 0], 11, 0xeaa127fa), c = HH(c, d, a, b, x[k + 3], 16, 0xd4ef3085), b = HH(b, c, d, a, x[k + 6], 23, 0x04881d05);
+    a = HH(a, b, c, d, x[k + 9], 4, 0xd9d4d039), d = HH(d, a, b, c, x[k + 12], 11, 0xe6db99e5), c = HH(c, d, a, b, x[k + 15], 16, 0x1fa27cf8), b = HH(b, c, d, a, x[k + 2], 23, 0xc4ac5665);
+    a = II(a, b, c, d, x[k + 0], 6, 0xf4292244), d = II(d, a, b, c, x[k + 7], 10, 0x432aff97), c = II(c, d, a, b, x[k + 14], 15, 0xab9423a7), b = II(b, c, d, a, x[k + 5], 21, 0xfc93a039);
+    a = II(a, b, c, d, x[k + 12], 6, 0x655b59c3), d = II(d, a, b, c, x[k + 3], 10, 0x8f0ccc92), c = II(c, d, a, b, x[k + 10], 15, 0xffeff47d), b = II(b, c, d, a, x[k + 1], 21, 0x85845dd1);
+    a = II(a, b, c, d, x[k + 8], 6, 0x6fa87e4f), d = II(d, a, b, c, x[k + 15], 10, 0xfe2ce6e0), c = II(c, d, a, b, x[k + 6], 15, 0xa3014314), b = II(b, c, d, a, x[k + 13], 21, 0x4e0811a1);
+    a = II(a, b, c, d, x[k + 4], 6, 0xf7537e82), d = II(d, a, b, c, x[k + 11], 10, 0xbd3af235), c = II(c, d, a, b, x[k + 2], 15, 0x2ad7d2bb), b = II(b, c, d, a, x[k + 9], 21, 0xeb86d391);
+    a = add(a, AA), b = add(b, BB), c = add(c, CC), d = add(d, DD);
+  }
+  let hex = "";
+  for (let v of [a, b, c, d]) for (let i = 0; i < 4; i++) {
+    let s = ((v >>> i * 8) & 255).toString(16);
+    hex += s.length < 2 ? "0" + s : s;
+  }
+  return hex;
+}
+function nativeDanmuSha256Bytes(input) {
+  let bytes = input instanceof Uint8Array ? input : new Uint8Array(input || []), h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  let K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ], paddedLen = (bytes.length + 9 + 63 >> 6) << 6, p = new Uint8Array(paddedLen);
+  p.set(bytes), p[bytes.length] = 128;
+  let bitLen = bytes.length * 8, hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+  for (let i = 0; i < 4; i++) p[paddedLen - 8 + i] = hi >>> (24 - i * 8) & 255, p[paddedLen - 4 + i] = lo >>> (24 - i * 8) & 255;
+  let w = new Array(64);
+  for (let off = 0; off < p.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = p[off + i * 4] << 24 | p[off + i * 4 + 1] << 16 | p[off + i * 4 + 2] << 8 | p[off + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      let x = w[i - 15], y = w[i - 2], s0 = (x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3, s1 = (y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10;
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1 | 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      let S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7), ch = e & f ^ ~e & g, t1 = hh + S1 + ch + K[i] + w[i] | 0;
+      let S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10), maj = a & b ^ a & c ^ b & c, t2 = S0 + maj | 0;
+      hh = g, g = f, f = e, e = d + t1 | 0, d = c, c = b, b = a, a = t1 + t2 | 0;
+    }
+    h[0] = h[0] + a | 0, h[1] = h[1] + b | 0, h[2] = h[2] + c | 0, h[3] = h[3] + d | 0, h[4] = h[4] + e | 0, h[5] = h[5] + f | 0, h[6] = h[6] + g | 0, h[7] = h[7] + hh | 0;
+  }
+  let out = [];
+  for (let v of h) for (let i = 3; i >= 0; i--) out.push(v >>> i * 8 & 255);
+  return new Uint8Array(out);
+}
+function nativeDanmuHmacSha256B64(key, message) {
+  let keyBytes = nativeDanmuUtf8Bytes(key), msgBytes = nativeDanmuUtf8Bytes(message);
+  if (keyBytes.length > 64) keyBytes = nativeDanmuSha256Bytes(keyBytes);
+  let kp = new Uint8Array(64); kp.set(keyBytes);
+  let ip = new Uint8Array(64 + msgBytes.length), op = new Uint8Array(64 + 32);
+  for (let i = 0; i < 64; i++) ip[i] = kp[i] ^ 0x36, op[i] = kp[i] ^ 0x5c;
+  ip.set(msgBytes, 64);
+  let inner = nativeDanmuSha256Bytes(ip); op.set(inner, 64);
+  return nativeDanmuBase64Encode(nativeDanmuSha256Bytes(op));
+}
+function nativeDanmuXor(a, b) { let out = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) out[i] = a[i] ^ b[i]; return out; }
+function nativeDanmuAesExpand(key) {
+  let w = [];
+  for (let i = 0; i < 4; i++) w[i] = key.slice(i * 4, i * 4 + 4);
+  for (let i = 4; i < 44; i++) {
+    let t = w[i - 1];
+    if (i % 4 === 0) {
+      let rot = Uint8Array.from([t[1], t[2], t[3], t[0]]), sub = Uint8Array.from(rot, (b) => NATIVE_DANMU_AES_SBOX[b]);
+      t = nativeDanmuXor(sub, Uint8Array.from([NATIVE_DANMU_AES_RCON[i / 4], 0, 0, 0]));
+    }
+    w[i] = nativeDanmuXor(w[i - 4], t);
+  }
+  return w;
+}
+function nativeDanmuAesRoundKey(state, w, round) {
+  let out = new Uint8Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[r + 4 * c] = state[r + 4 * c] ^ w[round * 4 + c][r];
+  return out;
+}
+function nativeDanmuAesSubBytes(state) { return Uint8Array.from(state, (b) => NATIVE_DANMU_AES_SBOX[b]); }
+function nativeDanmuAesInvSubBytes(state) { return Uint8Array.from(state, (b) => NATIVE_DANMU_AES_INV_SBOX[b]); }
+function nativeDanmuAesShiftRows(state) {
+  let out = new Uint8Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[r + 4 * c] = state[r + 4 * ((c + r) % 4)];
+  return out;
+}
+function nativeDanmuAesInvShiftRows(state) {
+  let out = new Uint8Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[r + 4 * c] = state[r + 4 * ((c - r + 4) % 4)];
+  return out;
+}
+function nativeDanmuGfMul(a, b) {
+  let p = 0;
+  for (let i = 0; i < 8; i++) {
+    if (b & 1) p ^= a;
+    let hi = a & 128;
+    a = (a << 1) & 255;
+    if (hi) a ^= 27;
+    b >>= 1;
+  }
+  return p;
+}
+function nativeDanmuAesMixColumns(state) {
+  let out = new Uint8Array(16);
+  for (let c = 0; c < 4; c++) {
+    let i = 4 * c, a = state[i], b = state[i + 1], d = state[i + 2], e = state[i + 3];
+    out[i] = nativeDanmuGfMul(a, 2) ^ nativeDanmuGfMul(b, 3) ^ d ^ e;
+    out[i + 1] = a ^ nativeDanmuGfMul(b, 2) ^ nativeDanmuGfMul(d, 3) ^ e;
+    out[i + 2] = a ^ b ^ nativeDanmuGfMul(d, 2) ^ nativeDanmuGfMul(e, 3);
+    out[i + 3] = nativeDanmuGfMul(a, 3) ^ b ^ d ^ nativeDanmuGfMul(e, 2);
+  }
+  return out;
+}
+function nativeDanmuAesInvMixColumns(state) {
+  let out = new Uint8Array(16);
+  for (let c = 0; c < 4; c++) {
+    let i = 4 * c, col = state.slice(i, i + 4);
+    out[i] = nativeDanmuGfMul(col[0], 14) ^ nativeDanmuGfMul(col[1], 11) ^ nativeDanmuGfMul(col[2], 13) ^ nativeDanmuGfMul(col[3], 9);
+    out[i + 1] = nativeDanmuGfMul(col[0], 9) ^ nativeDanmuGfMul(col[1], 14) ^ nativeDanmuGfMul(col[2], 11) ^ nativeDanmuGfMul(col[3], 13);
+    out[i + 2] = nativeDanmuGfMul(col[0], 13) ^ nativeDanmuGfMul(col[1], 9) ^ nativeDanmuGfMul(col[2], 14) ^ nativeDanmuGfMul(col[3], 11);
+    out[i + 3] = nativeDanmuGfMul(col[0], 11) ^ nativeDanmuGfMul(col[1], 13) ^ nativeDanmuGfMul(col[2], 9) ^ nativeDanmuGfMul(col[3], 14);
+  }
+  return out;
+}
+function nativeDanmuAesEncryptBlock(input, w) {
+  let state = nativeDanmuAesRoundKey(new Uint8Array(input), w, 0);
+  for (let r = 1; r < 10; r++) state = nativeDanmuAesRoundKey(nativeDanmuAesMixColumns(nativeDanmuAesShiftRows(nativeDanmuAesSubBytes(state))), w, r);
+  return nativeDanmuAesRoundKey(nativeDanmuAesShiftRows(nativeDanmuAesSubBytes(state)), w, 10);
+}
+function nativeDanmuAesDecryptBlock(input, w) {
+  let state = nativeDanmuAesRoundKey(new Uint8Array(input), w, 10);
+  for (let r = 9; r >= 1; r--) state = nativeDanmuAesInvMixColumns(nativeDanmuAesRoundKey(nativeDanmuAesInvSubBytes(nativeDanmuAesInvShiftRows(state)), w, r));
+  return nativeDanmuAesRoundKey(nativeDanmuAesInvSubBytes(nativeDanmuAesInvShiftRows(state)), w, 0);
+}
+function nativeDanmuAesEcbDecryptB64(text, keyText) {
+  let cipher = nativeDanmuBase64Decode(text), key = nativeDanmuUtf8Bytes(keyText);
+  if (!cipher.length || cipher.length % 16 || key.length !== 16) throw new Error("AES-ECB 参数无效");
+  let w = nativeDanmuAesExpand(key), out = new Uint8Array(cipher.length);
+  for (let i = 0; i < cipher.length; i += 16) out.set(nativeDanmuAesDecryptBlock(cipher.slice(i, i + 16), w), i);
+  let pad = out[out.length - 1];
+  if (pad > 0 && pad <= 16) out = out.slice(0, out.length - pad);
+  return nativeDanmuUtf8String(out);
+}
+function nativeDanmuAesCbcEncryptB64(text, keyText, ivText) {
+  let plain = nativeDanmuUtf8Bytes(text), key = nativeDanmuUtf8Bytes(keyText), iv = nativeDanmuUtf8Bytes(ivText);
+  let pad = 16 - plain.length % 16, padded = new Uint8Array(plain.length + pad);
+  padded.set(plain), padded.fill(pad, plain.length);
+  let w = nativeDanmuAesExpand(key), out = new Uint8Array(padded.length), prev = iv;
+  for (let i = 0; i < padded.length; i += 16) {
+    prev = nativeDanmuAesEncryptBlock(nativeDanmuXor(padded.slice(i, i + 16), prev), w);
+    out.set(prev, i);
+  }
+  return nativeDanmuBase64Encode(out);
+}
+function nativeDanmuAesCbcDecryptB64(text, keyText, ivText) {
+  let cipher = nativeDanmuBase64Decode(text), key = nativeDanmuUtf8Bytes(keyText), iv = nativeDanmuUtf8Bytes(ivText);
+  if (!cipher.length || cipher.length % 16 || key.length !== 16 || iv.length !== 16) throw new Error("AES-CBC 参数无效");
+  let w = nativeDanmuAesExpand(key), out = new Uint8Array(cipher.length), prev = iv;
+  for (let i = 0; i < cipher.length; i += 16) {
+    let block = cipher.slice(i, i + 16);
+    out.set(nativeDanmuXor(nativeDanmuAesDecryptBlock(block, w), prev), i);
+    prev = block;
+  }
+  return nativeDanmuUtf8String(out);
+}
+function nativeDanmuAutoDecode(payload) {
+  if (payload && typeof payload === "object") return payload;
+  let text = String(payload == null ? "" : payload).trim();
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (e) {}
+  try {
+    let decoded = nativeDanmuAesEcbDecryptB64(text, "3b744389882a4067");
+    try { return JSON.parse(decoded); } catch (e) { return decoded; }
+  } catch (e) { return text; }
+}
+function nativeDanmuRandomText(chars, len) {
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+// ===================== 人人直连弹幕源 =====================
+var RENREN_API_CONFIG = {
+  SECRET_KEY: "cf65GPholnICgyw1xbrpA79XVkizOdMq",
+  WEB_SECRET: "ES513W0B1CsdUrR13Qk5EgDAKPeeKZY",
+  SEARCH_HOST: "api.qwdjapp.com",
+  DRAMA_HOST: "api.zhimeisj.top",
+  DANMU_HOST: "static-dm.qwdjapp.com",
+  APP_VERSION: "10.31.2",
+  USER_AGENT: "Mozilla/5.0 (Linux; Android 16; 23127PN0CC Build/BP2A.250605.031.A3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.7499.146 Mobile Safari/537.36 App/RRSPApp platform/android AppVersion/10.31.2"
+};
+function renrenQueryString(params, sortKeys = false) {
+  let keys = Object.keys(params || {});
+  if (sortKeys) keys.sort();
+  return keys.map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(params[key] == null ? "" : String(params[key]))}`).join("&");
+}
+function renrenSign(path, timestamp, params, secretKey) {
+  let str = path + "t" + timestamp;
+  for (let key of Object.keys(params || {}).sort()) str += key + params[key];
+  return nativeDanmuMd5(str + secretKey);
+}
+function renrenXCaSign(path, timestamp, queryString, secretKey) {
+  let str = `GET\n*/*\ngzip\n\nx-ca-method:1\n${path}${queryString ? "?" + queryString : ""}`;
+  return nativeDanmuHmacSha256B64(secretKey, str);
+}
+function renrenAppHeaders(timestamp, sign, xCaSign) {
+  let headers = {
+    "User-Agent": RENREN_API_CONFIG.USER_AGENT,
+    "deviceId": "T2%2Bjh%2FnHhJkWEzPnQT2E0%2FEw865FTT0uL%2BiBwRa2ZdM%3D",
+    "aliId": "aUzmLtnZIYoDAA9KyLdcLQpM",
+    "umId": "53e0f078fa8474ae7ba412f766989b54od",
+    "clientType": "android_rrsp_xb_XiaoMi",
+    "t": String(timestamp),
+    "sign": sign,
+    "isAgree": "1",
+    "cv": RENREN_API_CONFIG.APP_VERSION,
+    "ct": "android_rrsp_xb_XiaoMi",
+    "pkt": "rrmj",
+    "p": "Android",
+    "wcode": "3",
+    "et": "2",
+    "uet": "1",
+    "folding-screen": "1",
+    "Accept": "application/json",
+    "Connection": "close"
+  };
+  if (xCaSign) headers["x-ca-sign"] = xCaSign, headers["x-ca-method"] = "1";
+  return headers;
+}
+function renrenWebHeaders(path, params) {
+  let deviceId = nativeDanmuRandomText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", 20), now = Date.now(), qs = renrenQueryString(params, true);
+  let signStr = `GET\naliId:${deviceId}\nct:web_pc\ncv:1.0.0\nt:${now}\n${path}?${qs}`;
+  return {
+    clientVersion: "1.0.0", deviceId, clientType: "web_pc", t: String(now), aliId: deviceId, umid: deviceId, token: "", cv: "1.0.0", ct: "web_pc", uet: "9",
+    "x-ca-sign": nativeDanmuHmacSha256B64(RENREN_API_CONFIG.WEB_SECRET, signStr), Accept: "application/json",
+    "User-Agent": "Mozilla/5.0", Origin: "https://rrsp.com.cn", Referer: "https://rrsp.com.cn/"
+  };
+}
+var RenrenSource = (_renren = class extends BaseSource {
+  constructor() { super(), this._danmuCache = /* @__PURE__ */ new Map(); }
+  mapSearchItems(list) {
+    return (Array.isArray(list) ? list : []).map((item) => {
+      if (!item || typeof item !== "object") return null;
+      let id = item.id ?? item.mediaId ?? item.dramaId;
+      if (id == null || id === "") return null;
+      let title = String(item.title || item.name || "").replace(/<[^>]+>/g, "").replace(/:/g, "：").trim();
+      if (!title) return null;
+      let year = typeof item.year === "string" ? item.year.match(/(?:19|20)\d{2}/)?.[0] || "" : item.year ? String(item.year) : "";
+      let cover = String(item.cover || item.imageUrl || "").replace(/^http:\/\//i, "https://");
+      return { ...item, mediaId: String(id), title, name: title, year, type: item.classify || "电视剧", imageUrl: cover, cover, episodeCount: item.episodeTotal ?? item.episodeCount };
+    }).filter(Boolean);
+  }
+  async searchAppContent(keyword) {
+    let timestamp = Date.now(), path = "/search/content", params = { keywords: keyword, size: 15, search_after: "", order: "match", isAgeLimit: false };
+    let sign = renrenSign(path, timestamp, params, RENREN_API_CONFIG.SECRET_KEY), qs = renrenQueryString(params), xCaSign = renrenXCaSign(path, timestamp, qs, RENREN_API_CONFIG.SECRET_KEY);
+    let headers = renrenAppHeaders(timestamp, sign, xCaSign);
+    headers.Host = RENREN_API_CONFIG.SEARCH_HOST, headers.Origin = "https://d.rrsp.com.cn", headers.Referer = "https://d.rrsp.com.cn/";
+    try {
+      let resp = await httpGet(`https://${RENREN_API_CONFIG.SEARCH_HOST}${path}?${qs}`, { headers, timeout: 10 }), body = resp && resp.data;
+      body = nativeDanmuAutoDecode(body);
+      if (!body || body.code === "0001") return [];
+      return this.mapSearchItems(body?.data?.searchDramaList);
+    } catch (error) {
+      log("warn", `[renren] APP 搜索失败，尝试网页备用接口: ${error && error.message || error}`);
+      return [];
+    }
+  }
+  async searchWebContent(keyword) {
+    let url = "https://api.rrmj.plus/m-station/search/drama", params = { keywords: keyword, size: 20, order: "match", search_after: "", isExecuteVipActivity: true };
+    try {
+      let resp = await httpGet(`${url}?${renrenQueryString(params, true)}`, { headers: renrenWebHeaders("/m-station/search/drama", params), timeout: 10 });
+      let body = nativeDanmuAutoDecode(resp && resp.data);
+      return this.mapSearchItems(body?.data?.searchDramaList);
+    } catch (error) {
+      log("warn", `[renren] 网页备用搜索失败: ${error && error.message || error}`);
+      return [];
+    }
+  }
+  async search(keyword) {
+    let list = await this.searchAppContent(keyword);
+    if (!list.length) list = await this.searchWebContent(keyword);
+    return list;
+  }
+  async getDetail(id) {
+    let timestamp = Date.now(), path = "/app/drama/page", dramaId = String(id);
+    let params = { isAgeLimit: false, dramaId, episodeSid: nativeDanmuRandomText("abcdefghijklmnopqrstuvwxyz0123456789", 12), quality: "SD", subtitle: 3, hsdrOpen: 1, hevcOpen: 1, tria4k: 1 };
+    try {
+      let sign = renrenSign(path, timestamp, params, RENREN_API_CONFIG.SECRET_KEY), qs = renrenQueryString(params), headers = renrenAppHeaders(timestamp, sign);
+      headers.Host = RENREN_API_CONFIG.DRAMA_HOST, headers.ignore = "false";
+      let resp = await httpGet(`https://${RENREN_API_CONFIG.DRAMA_HOST}${path}?${qs}`, { headers, timeout: 10 }), body = nativeDanmuAutoDecode(resp && resp.data);
+      let detail = body && body.data != null ? nativeDanmuAutoDecode(body.data) : body;
+      if (detail && Array.isArray(detail.episodeList)) return detail;
+    } catch (error) {
+      log("warn", `[renren] APP 详情失败，尝试网页备用接口: ${error && error.message || error}`);
+    }
+    try {
+      let path2 = "/m-station/drama/page", params2 = { hsdrOpen: 0, isAgeLimit: 0, dramaId: String(id), hevcOpen: 1 };
+      let resp2 = await httpGet(`https://api.rrmj.plus${path2}?${renrenQueryString(params2, true)}`, { headers: renrenWebHeaders(path2, params2), timeout: 10 });
+      let body2 = nativeDanmuAutoDecode(resp2 && resp2.data);
+      return body2 && body2.data || body2;
+    } catch (error) {
+      log("warn", `[renren] 网页备用详情失败: ${error && error.message || error}`);
+      return null;
+    }
+  }
+  async getEpisodes(id) {
+    let detail = await this.getDetail(id), list = Array.isArray(detail && detail.episodeList) ? detail.episodeList : [];
+    return list.map((ep, index) => {
+      let sid = String(ep.sid || ep.id || "").trim();
+      if (!sid) return null;
+      let no = Number(ep.episodeNo ?? ep.episode ?? index + 1) || index + 1;
+      let title = String(ep.title || ep.name || `第${no}集`).trim();
+      return { sid, order: no, title };
+    }).filter(Boolean);
+  }
+  async handleAnimes(sourceAnimes, queryTitle, curAnimes, detailStore = null, querySeason = null) {
+    let tmpAnimes = [], filtered = (Array.isArray(sourceAnimes) ? sourceAnimes : []).filter((item) => isRawRelevant("renren", item, queryTitle));
+    await Promise.all(filtered.map(async (anime) => {
+      try {
+        let eps = await this.getEpisodes(anime.mediaId), links = [];
+        for (let ep of eps) links.push({ name: String(ep.order), url: ep.sid, title: `【renren】 ${ep.title}` });
+        if (!links.length) return;
+        let rawId = String(anime.mediaId), numericId = /^\d+$/.test(rawId) ? Number(rawId) : convertToAsciiSum(rawId);
+        let year = anime.year || "", title = anime.title || rawId, type = anime.type || anime.classify || "电视剧";
+        let summary = {
+          animeId: numericId, bangumiId: rawId, animeTitle: `${title}(${year || "N/A"})【${type}】from renren`, aliases: [title], type, typeDescription: type,
+          imageUrl: anime.cover || anime.imageUrl || "", startDate: generateValidStartDate(year), episodeCount: links.length, rating: 0, isFavorited: true, source: "renren"
+        };
+        tmpAnimes.push(summary), addAnime({ ...summary, links }, detailStore), globals.animes.length > globals.MAX_ANIMES && removeEarliestAnime();
+      } catch (error) {
+        log("error", `[renren] Error processing anime: ${error && error.message || error}`);
+      }
+    }));
+    return this.sortAndPushAnimesByYear(tmpAnimes, curAnimes), tmpAnimes;
+  }
+  async getEpisodeDanmu(id) {
+    let sid = String(id || "").trim();
+    if (!sid) return [];
+    let fromBody = (body) => {
+      body = nativeDanmuAutoDecode(body);
+      if (Array.isArray(body)) return body;
+      if (body && Array.isArray(body.data)) return body.data;
+      return [];
+    };
+    try {
+      let timestamp = Date.now(), path = `/v1/produce/danmu/emo/EPISODE/${sid}`;
+      let sign = renrenSign(path, timestamp, {}, RENREN_API_CONFIG.SECRET_KEY), xCaSign = renrenXCaSign(path, timestamp, "", RENREN_API_CONFIG.SECRET_KEY);
+      let headers = renrenAppHeaders(timestamp, sign, xCaSign);
+      headers.Host = RENREN_API_CONFIG.DANMU_HOST;
+      let resp = await httpGet(`https://${RENREN_API_CONFIG.DANMU_HOST}${path}`, { headers, timeout: 12 }), list = fromBody(resp && resp.data);
+      if (list.length) return list;
+    } catch (error) {
+      log("warn", `[renren] APP 弹幕失败，尝试网页备用接口: ${error && error.message || error}`);
+    }
+    try {
+      let resp = await httpGet(`https://static-dm.rrmj.plus/v1/produce/danmu/EPISODE/${sid}`, {
+        headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0", Origin: "https://rrsp.com.cn", Referer: "https://rrsp.com.cn/" }, timeout: 12
+      });
+      return fromBody(resp && resp.data);
+    } catch (error) {
+      log("warn", `[renren] 网页备用弹幕失败: ${error && error.message || error}`);
+      return [];
+    }
+  }
+  cachedDanmu(id) {
+    let key = String(id || "");
+    if (!this._danmuCache.has(key)) this._danmuCache.set(key, this.getEpisodeDanmu(key));
+    return this._danmuCache.get(key);
+  }
+  async getEpisodeDanmuSegments(id) {
+    let list = await this.cachedDanmu(id), maxTime = 0;
+    for (let item of list || []) {
+      let t = Number(String(item && item.p || "").split(",")[0]);
+      if (Number.isFinite(t)) maxTime = Math.max(maxTime, t);
+    }
+    let duration = maxTime > 0 ? Math.max(60, Math.ceil((maxTime + 1) / 30) * 30) : 1800;
+    return new SegmentListResponse({ type: "renren", duration, segmentList: [{ type: "renren", segment_start: 0, segment_end: duration, url: String(id || "") }] });
+  }
+  async getEpisodeSegmentDanmu(segment) { return await this.cachedDanmu(segment.url) || []; }
+  parseFields(pField) {
+    let parts = String(pField || "").split(",");
+    let num = (i, cast, dft) => { try { return cast(parts[i]); } catch (e) { return dft; } };
+    let timestamp = num(0, parseFloat, 0), mode = num(1, (x) => parseInt(x, 10), 1), color = num(3, (x) => parseInt(x, 10), 16777215), userId = parts[6] || "", contentId = parts[7] || `${timestamp}:${userId}`;
+    return { timestamp, mode, color, userId, contentId };
+  }
+  formatComments(comments) {
+    return (Array.isArray(comments) ? comments : []).map((item) => {
+      let meta = this.parseFields(item.p), text = String(item.d || "");
+      return { cid: Number(meta.contentId) || 0, p: `${meta.timestamp.toFixed(2)},${meta.mode},${meta.color},[renren]`, m: text, t: meta.timestamp };
+    });
+  }
+}, __name(_renren, "RenrenSource"), _renren);
+
+// ===================== 韩剧TV（极速版）直连弹幕源 =====================
+var HANJUTV_TV_CONFIG = {
+  HOST: "https://api.xiawen.tv",
+  UK_KEY: "f349wghhe784tqwh",
+  UK_IV: "d3w8hf94fidk38lk",
+  RESPONSE_SECRET: "34F9Q53w/HJW8E6Q",
+  SAID: "fb3597b87601d5a7",
+  CATE_MAP: { 1: "韩剧", 2: "综艺", 3: "电影", 4: "日剧", 5: "美剧", 6: "泰剧", 7: "国产剧" }
+};
+var HanjutvSource = (_hanjutv = class extends BaseSource {
+  constructor() {
+    super(), this._danmuCache = /* @__PURE__ */ new Map();
+    this._uid = nativeDanmuRandomText(NATIVE_DANMU_UID_CHARS, 20), this._initTs = Date.now(), this._oa = nativeDanmuRandomText("0123456789abcdef", 16);
+    let md5Uid = nativeDanmuMd5(this._uid);
+    this._key = md5Uid.slice(0, 16), this._iv = md5Uid.slice(16, 32), this._di = nativeDanmuAesCbcEncryptB64(this._uid, HANJUTV_TV_CONFIG.UK_KEY, HANJUTV_TV_CONFIG.UK_IV);
+  }
+  tvHeaders() {
+    let now = Date.now(), payload = JSON.stringify({
+      emu: 0, ou: 0, it: this._initTs, iit: this._initTs, bs: 0, uid: this._uid, isp: "", pc: 0, tm: 50, d8m: "0,0,0,0,0,0,14,7", md: "23127PN0CC", dn: "", osv: "16", br: 50, rpc: 0, scc: 1, plc: 1, toc: 5, tsc: 7, ts: now, nw: 2, px: "0", ai: HANJUTV_TV_CONFIG.SAID, oa: this._oa, dpc: 0, dsc: 0, qpc: 0, apad: 0
+    });
+    return {
+      version: "a_22570", "version-name": "1.7.2", channel: "xiaomi", "app-type": "ztv", "User-Agent": "ZTV/1.7.2 (23127PN0CC; Android 16; Scale/2.00)",
+      said: HANJUTV_TV_CONFIG.SAID, di: this._di, token: "", uid: "", rp: nativeDanmuAesCbcEncryptB64(payload, this._key, this._iv), "Accept-Encoding": "gzip", Connection: "Keep-Alive"
+    };
+  }
+  async tvGet(path) {
+    let headers = this.tvHeaders();
+    let resp = await httpGet(`${HANJUTV_TV_CONFIG.HOST}${path}`, { headers, timeout: 10 });
+    let payload = resp && resp.data;
+    if (!payload || typeof payload !== "object") throw new Error("韩剧TV响应为空");
+    let code = payload.code ?? payload.rescode;
+    if (code != null && Number(code) !== 0) throw new Error(`韩剧TV接口返回错误: ${code} ${payload.msg || payload.message || ""}`);
+    if (typeof payload.data !== "string" || !payload.data) return payload;
+    let ts = payload.ts ?? "", key = typeof payload.key === "string" && payload.key ? payload.key : nativeDanmuMd5(`${this._uid}${ts}`);
+    if (!key) throw new Error("韩剧TV响应缺少解密 key");
+    let mix = nativeDanmuMd5(`${key}${HANJUTV_TV_CONFIG.RESPONSE_SECRET}`), plain = nativeDanmuAesCbcDecryptB64(payload.data, mix.slice(0, 16), mix.slice(16, 32));
+    plain = plain.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+    return JSON.parse(plain);
+  }
+  normalizeSeries(items) {
+    return (Array.isArray(items) ? items : []).map((item) => {
+      if (!item || typeof item !== "object") return null;
+      let sid = item.sid || item.seriesId || item.id || item.series_id, name = item.name || item.title || item.seriesName;
+      if (!sid || !name) return null;
+      let imageObj = typeof item.image === "object" && item.image ? item.image : {}, thumb = imageObj.thumb || imageObj.poster || imageObj.url || item.thumb || item.poster || "";
+      let dt = item.publishTime ?? item.updateTime ?? item.releaseTime ?? item.year, year = "";
+      if (typeof dt === "number" && dt > 0) {
+        let ms = dt >= 1e12 ? dt : dt >= 1e9 ? dt * 1000 : null;
+        if (ms) { let y = new Date(ms).getFullYear(); if (y >= 1900 && y <= 2100) year = String(y); }
+      } else if (dt) { let m = String(dt).match(/(?:19|20)\d{2}/); if (m) year = m[0]; }
+      let type = HANJUTV_TV_CONFIG.CATE_MAP[item.category] || item.category || "韩剧";
+      return {
+        ...item, sid: String(sid), mediaId: String(sid), title: String(name), name: String(name), year, type, image: { ...imageObj, thumb },
+        cover: thumb, imageUrl: thumb, episodeCount: item.totalEpisode ?? item.lastSerialNo ?? item.episodeCount, _variant: "tv"
+      };
+    }).filter(Boolean);
+  }
+  async search(keyword) {
+    try {
+      let data = await this.tvGet(`/api/v1/aggregate/search?key=${encodeURIComponent(keyword)}&scope=101&page=1`);
+      let list = data?.seriesData?.seriesList || data?.seriesData?.series || data?.seriesList || data?.series || [];
+      return this.normalizeSeries(list);
+    } catch (error) {
+      log("warn", `[hanjutv] TV搜索失败: ${error && error.message || error}`);
+      return [];
+    }
+  }
+  async getDetail(id) {
+    try {
+      let data = await this.tvGet(`/api/v1/series/detail/query?sid=${encodeURIComponent(String(id))}`);
+      return data && (data.series || data.episodes) ? data : null;
+    } catch (error) {
+      log("warn", `[hanjutv] 详情获取失败: ${error && error.message || error}`);
+      return null;
+    }
+  }
+  normalizeEpisodes(items) {
+    return (Array.isArray(items) ? items : []).map((item, index) => {
+      if (!item || typeof item !== "object") return null;
+      let pid = item.pid || item.eid || item.id || item.programId || item.episodeId;
+      if (!pid) return null;
+      let no = Number(item.serialNo ?? item.serial_no ?? item.sort ?? item.sortNo ?? item.num ?? item.episodeNo ?? index + 1);
+      if (!Number.isFinite(no) || no <= 0) no = index + 1;
+      return { ...item, pid: String(pid), serialNo: no, title: String(item.title || item.name || item.programName || item.episodeTitle || "") };
+    }).filter(Boolean).sort((a, b) => a.serialNo - b.serialNo);
+  }
+  async getEpisodes(id) {
+    let detail = await this.getDetail(id);
+    return this.normalizeEpisodes(detail && detail.episodes || []);
+  }
+  async handleAnimes(sourceAnimes, queryTitle, curAnimes, detailStore = null, querySeason = null) {
+    let tmpAnimes = [], filtered = (Array.isArray(sourceAnimes) ? sourceAnimes : []).filter((item) => isRawRelevant("hanjutv", item, queryTitle));
+    await Promise.all(filtered.map(async (anime) => {
+      try {
+        let detail = await this.getDetail(anime.mediaId), eps = this.normalizeEpisodes(detail && detail.episodes || []), links = [];
+        for (let ep of eps) {
+          let epTitle = ep.title && ep.title.trim() ? `第${ep.serialNo}集：${ep.title.trim()}` : `第${ep.serialNo}集`;
+          links.push({ name: String(ep.serialNo), url: ep.pid, title: `【hanjutv】 ${epTitle}` });
+        }
+        if (!links.length) return;
+        let rawId = String(anime.mediaId), title = anime.title || anime.name || rawId, category = HANJUTV_TV_CONFIG.CATE_MAP[detail?.series?.category ?? anime.category] || anime.type || "韩剧";
+        let year = anime.year || "";
+        if (!year) {
+          let dt = detail?.series?.publishTime ?? detail?.series?.updateTime ?? anime.publishTime ?? anime.updateTime;
+          if (dt) { let d = new Date(Number(dt) < 1e12 && Number(dt) > 1e9 ? Number(dt) * 1000 : dt), y = d.getFullYear(); if (y > 1900 && y <= 2100) year = String(y); }
+        }
+        let summary = {
+          animeId: convertToAsciiSum(rawId), bangumiId: rawId, animeTitle: `${title}(${year || "N/A"})【${category}】from hanjutv`, aliases: [title], type: category, typeDescription: category,
+          imageUrl: anime.imageUrl || anime.cover || detail?.series?.image?.thumb || "", startDate: generateValidStartDate(year), episodeCount: links.length, rating: Number(detail?.series?.rank ?? 0) || 0, isFavorited: true, source: "hanjutv"
+        };
+        tmpAnimes.push(summary), addAnime({ ...summary, links }, detailStore), globals.animes.length > globals.MAX_ANIMES && removeEarliestAnime();
+      } catch (error) {
+        log("error", `[hanjutv] Error processing anime: ${error && error.message || error}`);
+      }
+    }));
+    return this.sortAndPushAnimesByYear(tmpAnimes, curAnimes), tmpAnimes;
+  }
+  async fetchDanmuRange(episodeId, startMs, endMs) {
+    let key = `${episodeId}:${Math.floor(startMs)}:${Math.floor(endMs)}`;
+    if (!this._rangeCache) this._rangeCache = /* @__PURE__ */ new Map();
+    if (this._rangeCache.has(key)) return this._rangeCache.get(key);
+    let task = (async () => {
+      let all = [], prevId = 0, fromAxis = Math.max(0, Math.floor(startMs)), toAxis = Math.max(fromAxis + 1, Math.floor(endMs)), pages = 0;
+      while (fromAxis < toAxis && pages < 30) {
+        let data;
+        try {
+          data = await this.tvGet(`/api/v1/bulletchat/episode/get?eid=${encodeURIComponent(episodeId)}&prevId=${prevId}&fromAxis=${fromAxis}&toAxis=${toAxis}&offset=0`);
+        } catch (error) {
+          log("warn", `[hanjutv] 弹幕范围获取失败: ${error && error.message || error}`);
+          break;
+        }
+        if (!data) break;
+        pages++;
+        let list = Array.isArray(data.bulletchats) ? data.bulletchats : [];
+        if (list.length) all.push(...list);
+        let hasMore = Number(data.more ?? 0) === 1 || data.more === true || data.more === "1";
+        let nextAxis = Number(data.nextAxis ?? toAxis), lastId = Number(data.lastId ?? prevId);
+        if (!hasMore || !Number.isFinite(nextAxis) || nextAxis <= fromAxis || nextAxis >= toAxis) break;
+        if (Number.isFinite(lastId) && lastId > prevId) prevId = lastId;
+        fromAxis = nextAxis;
+      }
+      return all;
+    })();
+    this._rangeCache.set(key, task);
+    return task;
+  }
+  async getEpisodeDanmu(id) {
+    let episodeId = String(id || "").trim();
+    return episodeId ? await this.fetchDanmuRange(episodeId, 0, 10800000) : [];
+  }
+  async getEpisodeDanmuSegments(id) {
+    let episodeId = String(id || "").trim(), segmentList = [], step = 120, total = 10800;
+    for (let start = 0; start < total; start += step) {
+      segmentList.push({ type: "hanjutv", segment_start: start, segment_end: start + step, url: episodeId });
+    }
+    return new SegmentListResponse({ type: "hanjutv", duration: 3600, segmentList });
+  }
+  async getEpisodeSegmentDanmu(segment) {
+    let start = Number(segment && segment.segment_start) || 0, end = Number(segment && segment.segment_end) || 120;
+    return await this.fetchDanmuRange(String(segment && segment.url || ""), start * 1000, end * 1000) || [];
+  }
+  formatComments(comments) {
+    return (Array.isArray(comments) ? comments : []).map((c) => {
+      let time = Number(c.t) / 1000;
+      if (!Number.isFinite(time)) time = 0;
+      let mode = Number(c.tp) === 2 ? 5 : Number(c.tp) || 1;
+      let color = Number(c.sc); if (!Number.isFinite(color)) color = 16777215;
+      return { cid: Number(c.did) || 0, p: `${time.toFixed(2)},${mode},${color},[hanjutv]`, m: String(c.con || ""), t: time, like: Number(c.lc) || 0 };
+    });
+  }
+}, __name(_hanjutv, "HanjutvSource"), _hanjutv);
+
+
 var SOURCE_DEFS = {
   tencent: { label: "腾讯", typeName: "qq", defaultType: "影视", Ctor: TencentSource },
   iqiyi: { label: "爱奇艺", typeName: "qiyi", defaultType: "影视", Ctor: IqiyiSource },
   youku: { label: "优酷", typeName: "youku", defaultType: "影视", Ctor: YoukuSource },
   imgo: { label: "芒果", typeName: "imgo", defaultType: "影视", Ctor: MangoSource },
   bahamut: { label: "巴哈", typeName: "bahamut", defaultType: "动漫", Ctor: BahamutSource },
-  bilibili: { label: "B站", typeName: "bilibili1", defaultType: "影视", Ctor: BilibiliSource }
+  bilibili: { label: "B站", typeName: "bilibili1", defaultType: "影视", Ctor: BilibiliSource },
+  renren: { label: "人人", typeName: "renren", defaultType: "影视", Ctor: RenrenSource },
+  hanjutv: { label: "韩剧TV", typeName: "hanjutv", defaultType: "韩剧", Ctor: HanjutvSource }
 }, globalsReady = false, sourceInstances = null;
 function ensureGlobals() {
   globalsReady || (Globals.init({
-    SOURCE_ORDER: "tencent,iqiyi,youku,imgo,bahamut,bilibili",
+    SOURCE_ORDER: "tencent,iqiyi,youku,imgo,bahamut,bilibili,renren,hanjutv",
     GROUP_MINUTE: "0",
     DANMU_LIMIT: "0",
     DANMU_SIMPLIFIED_TRADITIONAL: "default",
@@ -8484,10 +9194,13 @@ function hasCachedSearchAnimes(entry) {
   return !!(entry && entry.value && Array.isArray(entry.value.animes) && entry.value.animes.length > 0);
 }
 __name(hasCachedSearchAnimes, "hasCachedSearchAnimes");
-var BUILTIN_SOURCE_SWITCH_PARAM = { bilibili: "bilibiliEnabled", bahamut: "bahamutEnabled" };
+var BUILTIN_SOURCE_SWITCH_PARAM = { bilibili: "bilibiliEnabled", bahamut: "bahamutEnabled", renren: "renrenEnabled", hanjutv: "hanjutvEnabled" };
 function isBuiltinSourceEnabled(params, sourceKey) {
   let paramKey = BUILTIN_SOURCE_SWITCH_PARAM[sourceKey];
-  return !paramKey || isExtraServerEnabled(params && params[paramKey]);
+  if (!paramKey) return true;
+  let raw = params && params[paramKey];
+  if (raw == null || String(raw).trim() === "") return false;
+  return isExtraServerEnabled(raw);
 }
 __name(isBuiltinSourceEnabled, "isBuiltinSourceEnabled");
 function getEnabledBuiltinSourceKeys(params) {
